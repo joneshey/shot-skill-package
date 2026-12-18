@@ -42,7 +42,9 @@
         "export_failed",
         "validation_failed",
         "not_found",
-        "invalid_state"
+        "invalid_state",
+        "agent_unavailable",
+        "agent_invalid_output"
       ],
       "title": "ErrorCode",
       "type": "string"

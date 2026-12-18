@@ -16,6 +16,8 @@ class ErrorCode(StrEnum):
     VALIDATION_FAILED = "validation_failed"
     NOT_FOUND = "not_found"
     INVALID_STATE = "invalid_state"
+    AGENT_UNAVAILABLE = "agent_unavailable"
+    AGENT_INVALID_OUTPUT = "agent_invalid_output"
 
 
 class SessionState(StrEnum):
@@ -71,3 +73,9 @@ class ParameterClass(StrEnum):
     SHARED = "shared"
     ADAPTIVE = "adaptive"
     FORBIDDEN = "forbidden"
+
+
+class ProofingRoundKind(StrEnum):
+    AGENT = "agent"
+    MANUAL = "manual"
+    RESTORE = "restore"

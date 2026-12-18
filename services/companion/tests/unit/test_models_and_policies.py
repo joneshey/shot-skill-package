@@ -16,6 +16,8 @@ from lr_style_companion.domain.models import (
     ParameterPolicy,
     PhotoRef,
     PreviewRef,
+    ProofingProposal,
+    ProofingRoundRecord,
     ReviewReport,
     SessionRecord,
     StyleMasterRecord,
@@ -110,6 +112,8 @@ def test_shared_schemas_match_models():
         "review-report": ReviewReport,
         "handoff-manifest": HandoffManifest,
         "session-record": SessionRecord,
+        "proofing-proposal": ProofingProposal,
+        "proofing-round": ProofingRoundRecord,
     }
     for name, model in expected.items():
         path = SCHEMA_DIR / f"{name}.schema.json"

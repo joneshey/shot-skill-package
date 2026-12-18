@@ -1,0 +1,282 @@
+{
+  "$defs": {
+    "ActionDiff": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "matched": {
+          "title": "Matched",
+          "type": "boolean"
+        },
+        "readback_value": {
+          "title": "Readback Value"
+        },
+        "requested_value": {
+          "title": "Requested Value"
+        }
+      },
+      "required": [
+        "field",
+        "requested_value",
+        "readback_value",
+        "matched"
+      ],
+      "title": "ActionDiff",
+      "type": "object"
+    },
+    "AgentSuggestion": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "reason"
+      ],
+      "title": "AgentSuggestion",
+      "type": "object"
+    },
+    "DevelopStateSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "lr_version": {
+          "minLength": 1,
+          "title": "Lr Version",
+          "type": "string"
+        },
+        "normalized_fields": {
+          "additionalProperties": true,
+          "title": "Normalized Fields",
+          "type": "object"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "raw_settings": {
+          "additionalProperties": true,
+          "title": "Raw Settings",
+          "type": "object"
+        },
+        "settings_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Settings Fingerprint",
+          "type": "string"
+        },
+        "unknown_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_version",
+        "captured_at",
+        "settings_fingerprint"
+      ],
+      "title": "DevelopStateSnapshot",
+      "type": "object"
+    },
+    "ProofingRoundKind": {
+      "enum": [
+        "agent",
+        "manual",
+        "restore"
+      ],
+      "title": "ProofingRoundKind",
+      "type": "string"
+    },
+    "RestorePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "before_values": {
+          "additionalProperties": true,
+          "title": "Before Values",
+          "type": "object"
+        },
+        "kind": {
+          "enum": [
+            "lr_snapshot",
+            "parameter_snapshot"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "RestorePoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "after_develop": {
+      "$ref": "#/$defs/DevelopStateSnapshot"
+    },
+    "after_preview_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "After Preview Id",
+      "type": "string"
+    },
+    "before_develop": {
+      "$ref": "#/$defs/DevelopStateSnapshot"
+    },
+    "before_preview_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Before Preview Id",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/ProofingRoundKind"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "photo_key": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Photo Key",
+      "type": "string"
+    },
+    "proposal_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Proposal Id"
+    },
+    "readback_diffs": {
+      "items": {
+        "$ref": "#/$defs/ActionDiff"
+      },
+      "maxItems": 32,
+      "title": "Readback Diffs",
+      "type": "array"
+    },
+    "restore_point": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RestorePoint"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "restored_round_id": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Restored Round Id"
+    },
+    "round_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Round Id",
+      "type": "string"
+    },
+    "round_number": {
+      "minimum": 1,
+      "title": "Round Number",
+      "type": "integer"
+    },
+    "session_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Session Id",
+      "type": "string"
+    },
+    "suggested_actions": {
+      "items": {
+        "$ref": "#/$defs/AgentSuggestion"
+      },
+      "maxItems": 32,
+      "title": "Suggested Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "round_id",
+    "session_id",
+    "photo_key",
+    "round_number",
+    "kind",
+    "before_develop",
+    "after_develop",
+    "before_preview_id",
+    "after_preview_id",
+    "suggested_actions",
+    "readback_diffs",
+    "created_at"
+  ],
+  "title": "ProofingRoundRecord",
+  "type": "object"
+}

@@ -10,6 +10,8 @@ from lr_style_companion.domain.models import (
     ParameterPolicy,
     PhotoRef,
     PreviewRef,
+    ProofingProposal,
+    ProofingRoundRecord,
     ReviewReport,
     SessionRecord,
     StyleMasterRecord,
@@ -32,6 +34,8 @@ MODELS = {
     "review-report": ReviewReport,
     "handoff-manifest": HandoffManifest,
     "session-record": SessionRecord,
+    "proofing-proposal": ProofingProposal,
+    "proofing-round": ProofingRoundRecord,
 }
 
 

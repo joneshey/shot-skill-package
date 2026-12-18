@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "AgentProviderInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Provider Id",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider_id",
+        "version"
+      ],
+      "title": "AgentProviderInfo",
+      "type": "object"
+    },
+    "AgentSuggestion": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "reason"
+      ],
+      "title": "AgentSuggestion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "base_settings_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Base Settings Fingerprint",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "photo_key": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Photo Key",
+      "type": "string"
+    },
+    "preview_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Preview Id",
+      "type": "string"
+    },
+    "proposal_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Proposal Id",
+      "type": "string"
+    },
+    "provider": {
+      "$ref": "#/$defs/AgentProviderInfo"
+    },
+    "session_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Session Id",
+      "type": "string"
+    },
+    "suggestions": {
+      "items": {
+        "$ref": "#/$defs/AgentSuggestion"
+      },
+      "maxItems": 32,
+      "title": "Suggestions",
+      "type": "array"
+    },
+    "summary": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "target_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Target Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "proposal_id",
+    "session_id",
+    "photo_key",
+    "target_id",
+    "base_settings_fingerprint",
+    "preview_id",
+    "suggestions",
+    "summary",
+    "provider",
+    "created_at"
+  ],
+  "title": "ProofingProposal",
+  "type": "object"
+}

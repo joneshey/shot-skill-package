@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .enums import (
     ActionSource,
@@ -9,6 +9,7 @@ from .enums import (
     MasterStatus,
     ParameterClass,
     PlanStatus,
+    ProofingRoundKind,
     ReceiptStatus,
     ReviewStatus,
     SessionState,
@@ -32,7 +33,9 @@ class PhotoRef(ContractModel):
 class StyleTargetInput(ContractModel):
     theme_description: str | None = None
     reference_image_path: str | None = None
-    reference_image_sha256: str | None = None
+    reference_image_sha256: str | None = Field(
+        default=None, pattern=r"^[a-f0-9]{64}$"
+    )
     constraints: list[str] = Field(default_factory=list)
     source: Literal["user", "lr"] = "user"
 
@@ -42,7 +45,10 @@ class StyleTarget(ContractModel):
     created_at: datetime
     theme_description: str | None = None
     reference_image_path: str | None = None
-    reference_image_sha256: str | None = None
+    reference_image_sha256: str | None = Field(
+        default=None, pattern=r"^[a-f0-9]{64}$"
+    )
+    reference_preview_path: str | None = None
     constraints: list[str] = Field(default_factory=list)
     source: Literal["user", "lr"] = "user"
 
@@ -235,6 +241,116 @@ class ActionDiff(ContractModel):
     matched: bool
 
 
+class AgentProviderInfo(ContractModel):
+    provider_id: str = Field(min_length=1, max_length=64)
+    version: str = Field(min_length=1, max_length=64)
+    model: str | None = Field(default=None, max_length=128)
+
+
+class AgentSuggestion(ContractModel):
+    field: str = Field(min_length=1, max_length=128)
+    value: Any
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reason must not be blank")
+        return value.strip()
+
+
+class AgentProposalDraft(ContractModel):
+    summary: str = Field(min_length=1, max_length=1000)
+    suggestions: list[AgentSuggestion] = Field(max_length=32)
+
+
+class ProofingAgentRequest(ContractModel):
+    session_id: str = Field(min_length=1, max_length=64)
+    target: StyleTarget
+    photo_ref: PhotoRef
+    develop_state: DevelopStateSnapshot
+    preview: PreviewRef
+    histogram: Histogram
+    parameter_policy: ParameterPolicy
+
+
+class ProofingProposalRequest(ContractModel):
+    photo_key: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    preview_id: str = Field(min_length=1, max_length=64)
+
+
+class ProofingProposal(ContractModel):
+    proposal_id: str = Field(min_length=1, max_length=64)
+    session_id: str = Field(min_length=1, max_length=64)
+    photo_key: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    target_id: str = Field(min_length=1, max_length=64)
+    base_settings_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    preview_id: str = Field(min_length=1, max_length=64)
+    suggestions: list[AgentSuggestion] = Field(max_length=32)
+    summary: str = Field(min_length=1, max_length=1000)
+    provider: AgentProviderInfo
+    created_at: datetime
+
+
+class ProofingRoundRequest(ContractModel):
+    photo_key: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    kind: ProofingRoundKind
+    proposal_id: str | None = Field(default=None, min_length=1, max_length=64)
+    restored_round_id: str | None = Field(default=None, min_length=1, max_length=64)
+    before_develop: DevelopStateSnapshot
+    after_develop: DevelopStateSnapshot
+    before_preview_id: str = Field(min_length=1, max_length=64)
+    after_preview_id: str = Field(min_length=1, max_length=64)
+    restore_point: RestorePoint | None = None
+    note: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_references(self) -> "ProofingRoundRequest":
+        if self.kind == ProofingRoundKind.AGENT:
+            if self.proposal_id is None or self.restored_round_id is not None:
+                raise ValueError(
+                    "agent round requires proposal_id and forbids restored_round_id"
+                )
+        elif self.kind == ProofingRoundKind.MANUAL:
+            if self.proposal_id is not None or self.restored_round_id is not None:
+                raise ValueError(
+                    "manual round forbids proposal_id and restored_round_id"
+                )
+        else:
+            if self.restored_round_id is None or self.proposal_id is not None:
+                raise ValueError(
+                    "restore round requires restored_round_id and forbids proposal_id"
+                )
+        return self
+
+
+class ProofingRoundRecord(ContractModel):
+    round_id: str = Field(min_length=1, max_length=64)
+    session_id: str = Field(min_length=1, max_length=64)
+    photo_key: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    round_number: int = Field(ge=1)
+    kind: ProofingRoundKind
+    proposal_id: str | None = Field(default=None, min_length=1, max_length=64)
+    restored_round_id: str | None = Field(default=None, min_length=1, max_length=64)
+    before_develop: DevelopStateSnapshot
+    after_develop: DevelopStateSnapshot
+    before_preview_id: str = Field(min_length=1, max_length=64)
+    after_preview_id: str = Field(min_length=1, max_length=64)
+    suggested_actions: list[AgentSuggestion] = Field(max_length=32)
+    readback_diffs: list[ActionDiff] = Field(max_length=32)
+    restore_point: RestorePoint | None = None
+    note: str | None = Field(default=None, max_length=1000)
+    created_at: datetime
+
+
+class ProofingMasterConfirmRequest(ContractModel):
+    photo_key: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    confirmed_by: str = Field(min_length=1, max_length=128)
+    agent_info: dict[str, Any] = Field(default_factory=dict)
+    master_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+
 class ReceiptInput(ContractModel):
     photo_key: str
     restore_point: RestorePoint | None = None
@@ -351,6 +467,7 @@ class SessionRecord(ContractModel):
     created_at: datetime
     updated_at: datetime
     photos: list[PhotoRef] = Field(default_factory=list)
+    parameter_policy: ParameterPolicy | None = None
     current_master_ref: MasterRef | None = None
     develop_states: dict[str, DevelopStateSnapshot] = Field(default_factory=dict)
 
