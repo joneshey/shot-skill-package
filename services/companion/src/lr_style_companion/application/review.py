@@ -1,16 +1,21 @@
+import statistics
 from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from ..domain.enums import ErrorCode, PlanStatus, ReceiptStatus, SessionState
+from ..domain.enums import ErrorCode, ParameterClass, PlanStatus, ReceiptStatus, ReviewStatus, SessionState
 from ..domain.errors import DomainValidationError, InvalidStateError, NotFoundError
 from ..domain.models import (
     ActionDiff,
     AdjustmentPlan,
     ApplyReceipt,
+    PhotoReviewResult,
     ReceiptInput,
+    ReviewIssue,
+    ReviewReport,
+    ReviewRequest,
 )
-from ..domain.policies import values_match
+from ..domain.policies import value_errors, values_match
 from ..domain.state_machines import ensure_session_transition
 from ..ports.repositories import SessionRepository
 
@@ -143,3 +148,173 @@ class ReceiptService:
         session.updated_at = self.clock()
         self.store.save_session(session)
         return receipt
+
+
+class ReviewService:
+    _HARD_CODES = {
+        "receipt_missing",
+        "receipt_not_verified",
+        "parameter_not_allowed",
+        "parameter_out_of_range",
+    }
+
+    def __init__(self, store: SessionRepository, clock: Callable[[], datetime] | None = None) -> None:
+        self.store = store
+        self.clock = clock or _utcnow
+
+    def evaluate(self, session_id: str, request: ReviewRequest) -> ReviewReport:
+        session = self.store.get_session(session_id)
+        if session.state != SessionState.APPLYING:
+            raise InvalidStateError("review requires session in applying state")
+        plan = self.store.load_plan(session_id, request.plan_id)
+        if plan.status not in (PlanStatus.APPLIED, PlanStatus.PARTIAL_FAILED):
+            raise InvalidStateError("plan must have terminal receipts for all items before review")
+        master = self.store.load_master(
+            session_id,
+            plan.master_ref.master_id,
+            plan.master_ref.revision,
+        )
+        receipts = latest_receipts(plan, self.store.list_receipts(session_id, plan.plan_id))
+
+        histograms = {}
+        for item in plan.items:
+            photo_key = item.photo_ref.photo_key
+            preview_id = request.photo_histograms.get(photo_key)
+            if preview_id is None:
+                histograms[photo_key] = None
+                continue
+            record = self.store.load_histogram(session_id, preview_id)
+            if record.histogram.photo_key != photo_key:
+                raise DomainValidationError(f"histogram {preview_id} does not belong to photo {photo_key}")
+            histograms[photo_key] = record.histogram
+
+        group_means = [master.after_histogram.metrics.luma_mean] + [
+            hist.metrics.luma_mean for hist in histograms.values() if hist is not None
+        ]
+        median_mean = statistics.median(group_means) if len(group_means) >= 3 else None
+        target_metrics = master.after_histogram.metrics
+        thresholds = request.thresholds
+        results = []
+        for item in plan.items:
+            photo_key = item.photo_ref.photo_key
+            issues: list[ReviewIssue] = []
+            receipt = receipts.get(photo_key)
+            if receipt is None:
+                issues.append(ReviewIssue(code="receipt_missing", message="no apply receipt for photo", photo_key=photo_key))
+            elif receipt.status != ReceiptStatus.VERIFIED:
+                issues.append(
+                    ReviewIssue(
+                        code="receipt_not_verified",
+                        message=f"apply receipt status is {receipt.status.value}",
+                        photo_key=photo_key,
+                    )
+                )
+            if receipt is not None:
+                for readback in receipt.readback_actions:
+                    rule = master.parameter_policy.rule_for(readback.field)
+                    if rule is None or rule.classification == ParameterClass.FORBIDDEN:
+                        issues.append(
+                            ReviewIssue(
+                                code="parameter_not_allowed",
+                                message=f"readback field '{readback.field}' is not allowed",
+                                photo_key=photo_key,
+                                field=readback.field,
+                            )
+                        )
+                    else:
+                        for message in value_errors(rule, readback.value):
+                            issues.append(
+                                ReviewIssue(
+                                    code="parameter_out_of_range",
+                                    message=message,
+                                    photo_key=photo_key,
+                                    field=readback.field,
+                                )
+                            )
+            histogram = histograms[photo_key]
+            if histogram is None:
+                if photo_key not in request.photo_histograms:
+                    issues.append(
+                        ReviewIssue(code="histogram_missing", message="no histogram supplied for photo", photo_key=photo_key)
+                    )
+            else:
+                snapshot = session.develop_states.get(photo_key)
+                if snapshot is not None and histogram.settings_fingerprint != snapshot.settings_fingerprint:
+                    issues.append(
+                        ReviewIssue(
+                            code="preview_stale",
+                            message="histogram settings_fingerprint does not match latest develop state",
+                            photo_key=photo_key,
+                        )
+                    )
+                metrics = histogram.metrics
+                if abs(metrics.luma_mean - target_metrics.luma_mean) > thresholds.luma_mean_delta:
+                    issues.append(
+                        ReviewIssue(
+                            code="histogram_luma_mean",
+                            message="luma mean differs from style master beyond threshold",
+                            photo_key=photo_key,
+                        )
+                    )
+                if abs(metrics.luma_std - target_metrics.luma_std) > thresholds.luma_std_delta:
+                    issues.append(
+                        ReviewIssue(
+                            code="histogram_contrast",
+                            message="luma contrast differs from style master beyond threshold",
+                            photo_key=photo_key,
+                        )
+                    )
+                if (
+                    abs(metrics.highlight_clip_fraction - target_metrics.highlight_clip_fraction)
+                    > thresholds.clip_fraction_delta
+                    or abs(metrics.shadow_clip_fraction - target_metrics.shadow_clip_fraction)
+                    > thresholds.clip_fraction_delta
+                ):
+                    issues.append(
+                        ReviewIssue(
+                            code="histogram_clipping",
+                            message="highlight/shadow clipping differs from style master beyond threshold",
+                            photo_key=photo_key,
+                        )
+                    )
+                if (
+                    median_mean is not None
+                    and abs(metrics.luma_mean - median_mean) > thresholds.outlier_luma_mean_delta
+                ):
+                    issues.append(
+                        ReviewIssue(
+                            code="histogram_outlier",
+                            message="luma mean is an outlier within the photo group",
+                            photo_key=photo_key,
+                        )
+                    )
+            if any(issue.code in self._HARD_CODES for issue in issues):
+                status = ReviewStatus.FAIL
+            elif issues:
+                status = ReviewStatus.NEEDS_REVIEW
+            else:
+                status = ReviewStatus.PASS
+            results.append(PhotoReviewResult(photo_key=photo_key, status=status, issues=issues))
+
+        if any(result.status == ReviewStatus.FAIL for result in results):
+            overall = ReviewStatus.FAIL
+        elif any(result.status == ReviewStatus.NEEDS_REVIEW for result in results):
+            overall = ReviewStatus.NEEDS_REVIEW
+        else:
+            overall = ReviewStatus.PASS
+        now = self.clock()
+        report = ReviewReport(
+            review_id=uuid4().hex,
+            session_id=session_id,
+            plan_id=plan.plan_id,
+            status=overall,
+            photo_results=results,
+            thresholds=thresholds,
+            created_at=now,
+        )
+        self.store.save_review(report)
+        ensure_session_transition(session.state, SessionState.REVIEW)
+        session.state = SessionState.REVIEW
+        session.updated_at = now
+        self.store.save_session(session)
+        return report

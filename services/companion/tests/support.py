@@ -183,3 +183,38 @@ def receipt_payload(
         "started_at": "2026-12-18T10:10:00+00:00",
         "finished_at": "2026-12-18T10:10:01+00:00",
     }
+
+
+def apply_plan_and_upload_after_preview(
+    client,
+    headers,
+    ctx,
+    plan,
+    *,
+    color: tuple[int, int, int] = (180, 180, 180),
+) -> dict[str, Any]:
+    session_id = ctx["session_id"]
+    requested = [
+        {"field": "Exposure2012", "value": 0.5},
+        {"field": "Contrast2012", "value": 12},
+    ]
+    response = client.post(
+        f"/v1/sessions/{session_id}/plans/{plan['plan_id']}/receipts",
+        json=receipt_payload("p2", requested, requested),
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    receipt_response = response
+    snapshot = make_snapshot("p2", {"Exposure2012": 0.5, "Contrast2012": 12})
+    response = client.put(
+        f"/v1/sessions/{session_id}/photos/p2/develop-state",
+        json=snapshot,
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    preview = upload_preview(client, headers, session_id, "p2", snapshot["settings_fingerprint"], color)
+    return {
+        "receipt": receipt_response.json(),
+        "preview": preview,
+        "snapshot": snapshot,
+    }
