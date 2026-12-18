@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .adapters.imaging.histogram import PillowHistogramAnalyzer
+from .adapters.imaging.reference import PillowReferenceImageProcessor
 from .adapters.storage.filesystem import FilesystemSessionStore
 from .api import analysis, handoffs, health, plans, reviews, sessions
 from .application.analysis import PreviewService
@@ -10,6 +11,7 @@ from .application.master import MasterService
 from .application.planning import PlanService
 from .application.review import ReceiptService, ReviewService
 from .application.sessions import SessionService
+from .application.targets import TargetService
 from .config import Settings
 from .domain.enums import ErrorCode
 from .domain.errors import ServiceError
@@ -30,6 +32,7 @@ def create_app(settings: Settings) -> FastAPI:
     store = FilesystemSessionStore(settings.workspace_dir)
     app.state.store = store
     app.state.session_service = SessionService(store)
+    app.state.target_service = TargetService(store, PillowReferenceImageProcessor())
     app.state.master_service = MasterService(store)
     app.state.preview_service = PreviewService(store, PillowHistogramAnalyzer())
     app.state.plan_service = PlanService(store)

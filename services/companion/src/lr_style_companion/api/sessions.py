@@ -38,7 +38,7 @@ def start_sampling(session_id: str, request: Request) -> SessionRecord:
 
 @router.post("/{session_id}/target", response_model=StyleTarget, status_code=201)
 def set_target(session_id: str, payload: StyleTargetInput, request: Request) -> StyleTarget:
-    return request.app.state.session_service.set_target(session_id, payload)
+    return request.app.state.target_service.set_target(session_id, payload)
 
 
 @router.put("/{session_id}/photos/{photo_key}/develop-state", response_model=SessionRecord)

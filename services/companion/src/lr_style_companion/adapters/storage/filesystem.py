@@ -83,6 +83,15 @@ class FilesystemSessionStore:
             return None
         return self._read_model(path, StyleTarget)
 
+    def save_reference_preview(
+        self, session_id: str, target_id: str, image_bytes: bytes
+    ) -> str:
+        _require_id(target_id, "target_id")
+        directory = self._existing_session_dir(session_id)
+        relative_path = f"references/{target_id}.jpg"
+        self._write_bytes(directory / relative_path, image_bytes)
+        return relative_path
+
     def save_master(self, master: StyleMasterRecord) -> None:
         _require_id(master.master_id, "master_id")
         directory = self._existing_session_dir(master.session_id)
