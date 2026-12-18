@@ -6,6 +6,8 @@ from ..domain.models import (
     CreateSessionRequest,
     DevelopStateSnapshot,
     SessionRecord,
+    StyleMasterConfirmRequest,
+    StyleMasterRecord,
     StyleTarget,
     StyleTargetInput,
 )
@@ -49,3 +51,8 @@ def update_develop_state(
     if payload.photo_key != photo_key:
         raise DomainValidationError("path photo_key must match snapshot.photo_key")
     return request.app.state.session_service.update_develop_state(session_id, payload)
+
+
+@router.post("/{session_id}/masters/confirm", response_model=StyleMasterRecord, status_code=201)
+def confirm_master(session_id: str, payload: StyleMasterConfirmRequest, request: Request) -> StyleMasterRecord:
+    return request.app.state.master_service.confirm(session_id, payload)

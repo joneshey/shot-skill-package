@@ -25,3 +25,96 @@ def make_snapshot(photo_key: str, fields: dict[str, Any]) -> dict[str, Any]:
         "unknown_fields": [],
         "settings_fingerprint": compute_settings_fingerprint(fields),
     }
+
+
+import io
+from PIL import Image
+
+
+def make_jpeg(color: tuple[int, int, int], size: tuple[int, int] = (16, 16)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", size, color).save(buffer, format="JPEG", quality=95)
+    return buffer.getvalue()
+
+
+def policy_payload() -> dict[str, Any]:
+    return {
+        "rules": [
+            {"field": "Exposure2012", "classification": "adaptive", "value_type": "number", "minimum": -5.0, "maximum": 5.0},
+            {"field": "Contrast2012", "classification": "shared", "value_type": "int", "minimum": -100, "maximum": 100},
+            {"field": "Saturation", "classification": "shared", "value_type": "int", "minimum": -100, "maximum": 100},
+            {"field": "MaskGroupBasedCorrections", "classification": "forbidden", "value_type": "string"},
+        ]
+    }
+
+
+def upload_preview(client, headers, session_id, photo_key, fingerprint, color) -> dict[str, Any]:
+    response = client.post(
+        f"/v1/sessions/{session_id}/previews",
+        headers=headers,
+        data={"photo_key": photo_key, "settings_fingerprint": fingerprint},
+        files={"file": ("preview.jpg", make_jpeg(color), "image/jpeg")},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def setup_confirmed_session(client, headers, *, extra_photos: int = 0) -> dict[str, Any]:
+    response = client.post("/v1/sessions", json={"name": "test"}, headers=headers)
+    assert response.status_code == 201, response.text
+    session_id = response.json()["session_id"]
+    photos = [make_photo("p1", 0), make_photo("p2", 1)]
+    photos.extend(make_photo(f"p{i}", i) for i in range(3, 3 + extra_photos))
+    response = client.post(f"/v1/sessions/{session_id}/photos", json={"photos": photos}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert client.post(f"/v1/sessions/{session_id}/sampling", headers=headers).status_code == 200
+    response = client.post(
+        f"/v1/sessions/{session_id}/target",
+        json={"theme_description": "warm natural portrait", "constraints": ["natural skin"]},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+
+    before_fields = {"Exposure2012": 0.2, "Contrast2012": 0}
+    after_fields = {"Exposure2012": 0.6, "Contrast2012": 12}
+    before_snapshot = make_snapshot("p1", before_fields)
+    after_snapshot = make_snapshot("p1", after_fields)
+    response = client.put(f"/v1/sessions/{session_id}/photos/p1/develop-state", json=before_snapshot, headers=headers)
+    assert response.status_code == 200, response.text
+    before = upload_preview(client, headers, session_id, "p1", before_snapshot["settings_fingerprint"], (40, 40, 40))
+    response = client.put(f"/v1/sessions/{session_id}/photos/p1/develop-state", json=after_snapshot, headers=headers)
+    assert response.status_code == 200, response.text
+    after = upload_preview(client, headers, session_id, "p1", after_snapshot["settings_fingerprint"], (180, 180, 180))
+
+    others: dict[str, dict[str, str]] = {}
+    for index, key in enumerate(["p2"] + [f"p{i}" for i in range(3, 3 + extra_photos)]):
+        fields = {"Exposure2012": 0.2 + 0.1 * index, "Contrast2012": 0}
+        snapshot = make_snapshot(key, fields)
+        response = client.put(f"/v1/sessions/{session_id}/photos/{key}/develop-state", json=snapshot, headers=headers)
+        assert response.status_code == 200, response.text
+        preview = upload_preview(client, headers, session_id, key, snapshot["settings_fingerprint"], (160, 160, 160))
+        others[key] = {"fingerprint": snapshot["settings_fingerprint"], "preview_id": preview["preview"]["preview_id"]}
+
+    response = client.post(
+        f"/v1/sessions/{session_id}/masters/confirm",
+        headers=headers,
+        json={
+            "photo_key": "p1",
+            "before_preview_id": before["preview"]["preview_id"],
+            "after_preview_id": after["preview"]["preview_id"],
+            "parameter_policy": policy_payload(),
+            "confirmed_by": "tester",
+            "agent_info": {"provider": "manual", "version": "test"},
+        },
+    )
+    assert response.status_code == 201, response.text
+    return {
+        "session_id": session_id,
+        "master": response.json(),
+        "before_preview_id": before["preview"]["preview_id"],
+        "after_preview_id": after["preview"]["preview_id"],
+        "before_fingerprint": before_snapshot["settings_fingerprint"],
+        "after_fingerprint": after_snapshot["settings_fingerprint"],
+        "after_histogram": after["histogram"],
+        "others": others,
+    }
