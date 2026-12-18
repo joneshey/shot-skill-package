@@ -4,6 +4,8 @@ from ..domain.models import (
     ParameterPolicy,
     ProofingProposal,
     ProofingProposalRequest,
+    ProofingRoundRecord,
+    ProofingRoundRequest,
     SessionRecord,
 )
 from .deps import require_token
@@ -41,3 +43,33 @@ def get_proposal(
     session_id: str, proposal_id: str, request: Request
 ) -> ProofingProposal:
     return request.app.state.proofing_service.get_proposal(session_id, proposal_id)
+
+
+@router.post(
+    "/{session_id}/proofing/rounds",
+    response_model=ProofingRoundRecord,
+    status_code=201,
+)
+def record_round(
+    session_id: str, payload: ProofingRoundRequest, request: Request
+) -> ProofingRoundRecord:
+    return request.app.state.proofing_service.record_round(session_id, payload)
+
+
+@router.get(
+    "/{session_id}/proofing/rounds", response_model=list[ProofingRoundRecord]
+)
+def list_rounds(
+    session_id: str, request: Request, photo_key: str | None = None
+) -> list[ProofingRoundRecord]:
+    return request.app.state.proofing_service.list_rounds(session_id, photo_key)
+
+
+@router.get(
+    "/{session_id}/proofing/rounds/{round_id}",
+    response_model=ProofingRoundRecord,
+)
+def get_round(
+    session_id: str, round_id: str, request: Request
+) -> ProofingRoundRecord:
+    return request.app.state.proofing_service.get_round(session_id, round_id)

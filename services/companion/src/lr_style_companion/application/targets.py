@@ -32,6 +32,8 @@ class TargetService:
         session = self.store.get_session(session_id)
         if session.state not in (SessionState.DRAFT, SessionState.SAMPLING):
             raise InvalidStateError("style target can only be set before master confirmation")
+        if self.store.list_rounds(session_id):
+            raise InvalidStateError("style target is frozen after proofing rounds start")
 
         theme = (payload.theme_description or "").strip()
         if not theme and not payload.reference_image_path:

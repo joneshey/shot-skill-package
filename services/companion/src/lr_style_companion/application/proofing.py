@@ -2,8 +2,13 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from ..domain.enums import ErrorCode, SessionState
-from ..domain.errors import InvalidStateError, NotFoundError, ServiceError
+from ..domain.enums import ErrorCode, ProofingRoundKind, SessionState
+from ..domain.errors import (
+    DomainValidationError,
+    InvalidStateError,
+    NotFoundError,
+    ServiceError,
+)
 from ..domain.models import (
     AgentProposalDraft,
     AgentProviderInfo,
@@ -11,9 +16,15 @@ from ..domain.models import (
     ProofingAgentRequest,
     ProofingProposal,
     ProofingProposalRequest,
+    ProofingRoundRecord,
+    ProofingRoundRequest,
     SessionRecord,
 )
-from ..domain.policies import validate_proofing_suggestions
+from ..domain.policies import (
+    compute_settings_fingerprint,
+    readback_diffs,
+    validate_proofing_suggestions,
+)
 from ..ports.agent import AgentProvider
 from ..ports.repositories import SessionRepository
 from .master import MasterService
@@ -142,3 +153,141 @@ class ProofingService:
 
     def get_proposal(self, session_id: str, proposal_id: str) -> ProofingProposal:
         return self.store.load_proposal(session_id, proposal_id)
+
+    def record_round(
+        self, session_id: str, request: ProofingRoundRequest
+    ) -> ProofingRoundRecord:
+        session = self.store.get_session(session_id)
+        if session.state != SessionState.SAMPLING:
+            raise InvalidStateError("session must be sampling before recording rounds")
+        if not any(photo.photo_key == request.photo_key for photo in session.photos):
+            raise NotFoundError(f"photo {request.photo_key} not found")
+        current = session.develop_states.get(request.photo_key)
+        if current is None:
+            raise InvalidStateError(
+                "develop state must be captured before recording rounds"
+            )
+        if (
+            request.before_develop.photo_key != request.photo_key
+            or request.after_develop.photo_key != request.photo_key
+        ):
+            raise DomainValidationError(
+                "round develop snapshots must belong to requested photo"
+            )
+        for label, snapshot in (
+            ("before_develop", request.before_develop),
+            ("after_develop", request.after_develop),
+        ):
+            if compute_settings_fingerprint(snapshot.normalized_fields) != snapshot.settings_fingerprint:
+                raise DomainValidationError(
+                    f"{label}.settings_fingerprint does not match normalized_fields"
+                )
+        if current.settings_fingerprint != request.before_develop.settings_fingerprint:
+            raise InvalidStateError(
+                "before_develop must match current session develop state"
+            )
+        if (
+            request.after_develop.settings_fingerprint
+            == request.before_develop.settings_fingerprint
+        ):
+            raise DomainValidationError("proofing round must change develop state")
+
+        target = self.store.load_target(session_id)
+        if target is None:
+            raise InvalidStateError("style target must be set before recording rounds")
+        if session.parameter_policy is None:
+            raise InvalidStateError(
+                "parameter policy must be set before recording rounds"
+            )
+
+        before_record = self.store.load_histogram(
+            session_id, request.before_preview_id
+        )
+        after_record = self.store.load_histogram(session_id, request.after_preview_id)
+        if (
+            before_record.preview.photo_key != request.photo_key
+            or before_record.preview.settings_fingerprint
+            != request.before_develop.settings_fingerprint
+        ):
+            raise ServiceError(
+                ErrorCode.PREVIEW_STALE,
+                "before preview does not match before_develop",
+            )
+        if (
+            after_record.preview.photo_key != request.photo_key
+            or after_record.preview.settings_fingerprint
+            != request.after_develop.settings_fingerprint
+        ):
+            raise ServiceError(
+                ErrorCode.PREVIEW_STALE,
+                "after preview does not match after_develop",
+            )
+
+        suggested_actions = []
+        diffs = []
+        if request.kind == ProofingRoundKind.AGENT:
+            if request.proposal_id is None:
+                raise DomainValidationError("agent round requires proposal_id")
+            proposal = self.store.load_proposal(session_id, request.proposal_id)
+            if proposal.photo_key != request.photo_key:
+                raise DomainValidationError("proposal does not belong to photo")
+            if proposal.target_id != target.target_id:
+                raise InvalidStateError("proposal target does not match current target")
+            if (
+                proposal.base_settings_fingerprint
+                != request.before_develop.settings_fingerprint
+            ):
+                raise InvalidStateError(
+                    "proposal baseline does not match before_develop"
+                )
+            suggested_actions = list(proposal.suggestions)
+            diffs = readback_diffs(
+                suggested_actions, request.after_develop.normalized_fields
+            )
+        elif request.kind == ProofingRoundKind.RESTORE:
+            if request.restored_round_id is None:
+                raise DomainValidationError("restore round requires restored_round_id")
+            restored = self.store.load_round(session_id, request.restored_round_id)
+            if restored.photo_key != request.photo_key:
+                raise DomainValidationError("restored round does not belong to photo")
+            if (
+                request.after_develop.settings_fingerprint
+                != restored.before_develop.settings_fingerprint
+            ):
+                raise DomainValidationError(
+                    "restore round after_develop must match restored round before_develop"
+                )
+
+        prior = self.store.list_rounds(session_id, request.photo_key)
+        now = self.clock()
+        record = ProofingRoundRecord(
+            round_id=uuid4().hex,
+            session_id=session_id,
+            photo_key=request.photo_key,
+            round_number=len(prior) + 1,
+            kind=request.kind,
+            proposal_id=request.proposal_id,
+            restored_round_id=request.restored_round_id,
+            before_develop=request.before_develop,
+            after_develop=request.after_develop,
+            before_preview_id=request.before_preview_id,
+            after_preview_id=request.after_preview_id,
+            suggested_actions=suggested_actions,
+            readback_diffs=diffs,
+            restore_point=request.restore_point,
+            note=request.note,
+            created_at=now,
+        )
+        self.store.save_round(record)
+        session.develop_states[request.photo_key] = request.after_develop
+        session.updated_at = now
+        self.store.save_session(session)
+        return record
+
+    def get_round(self, session_id: str, round_id: str) -> ProofingRoundRecord:
+        return self.store.load_round(session_id, round_id)
+
+    def list_rounds(
+        self, session_id: str, photo_key: str | None = None
+    ) -> list[ProofingRoundRecord]:
+        return self.store.list_rounds(session_id, photo_key)
