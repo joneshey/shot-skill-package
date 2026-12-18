@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import Any
 from uuid import uuid4
 
 from ..domain.enums import ErrorCode, ProofingRoundKind, SessionState
@@ -14,11 +15,14 @@ from ..domain.models import (
     AgentProviderInfo,
     ParameterPolicy,
     ProofingAgentRequest,
+    ProofingMasterConfirmRequest,
     ProofingProposal,
     ProofingProposalRequest,
     ProofingRoundRecord,
     ProofingRoundRequest,
     SessionRecord,
+    StyleMasterConfirmRequest,
+    StyleMasterRecord,
 )
 from ..domain.policies import (
     compute_settings_fingerprint,
@@ -291,3 +295,76 @@ class ProofingService:
         self, session_id: str, photo_key: str | None = None
     ) -> list[ProofingRoundRecord]:
         return self.store.list_rounds(session_id, photo_key)
+
+    def confirm_master(
+        self, session_id: str, request: ProofingMasterConfirmRequest
+    ) -> StyleMasterRecord:
+        session = self.store.get_session(session_id)
+        if session.state != SessionState.SAMPLING:
+            raise InvalidStateError("session must be sampling before confirming master")
+        if not any(photo.photo_key == request.photo_key for photo in session.photos):
+            raise NotFoundError(f"photo {request.photo_key} not found")
+        target = self.store.load_target(session_id)
+        if target is None:
+            raise InvalidStateError("style target must be set before confirming master")
+        policy = session.parameter_policy
+        if policy is None:
+            raise InvalidStateError(
+                "parameter policy must be set before confirming master"
+            )
+        develop = session.develop_states.get(request.photo_key)
+        if develop is None:
+            raise InvalidStateError(
+                "develop state must be captured before confirming master"
+            )
+        rounds = self.store.list_rounds(session_id, request.photo_key)
+        if not rounds:
+            raise InvalidStateError(
+                "at least one proofing round is required before confirming master"
+            )
+        for previous, current in zip(rounds, rounds[1:]):
+            if (
+                current.before_develop.settings_fingerprint
+                != previous.after_develop.settings_fingerprint
+            ):
+                raise InvalidStateError(
+                    "proofing rounds do not form a continuous chain"
+                )
+        latest = rounds[-1]
+        if develop.settings_fingerprint != latest.after_develop.settings_fingerprint:
+            raise InvalidStateError(
+                "current develop state does not match latest proofing round"
+            )
+
+        proposal_ids: list[str] = []
+        providers: list[dict[str, Any]] = []
+        seen_providers: set[tuple[str, str, str | None]] = set()
+        for item in rounds:
+            if item.proposal_id is None or item.proposal_id in proposal_ids:
+                continue
+            proposal_ids.append(item.proposal_id)
+            proposal = self.store.load_proposal(session_id, item.proposal_id)
+            info = proposal.provider
+            key = (info.provider_id, info.version, info.model)
+            if key not in seen_providers:
+                seen_providers.add(key)
+                providers.append(info.model_dump())
+
+        agent_info: dict[str, Any] = dict(request.agent_info)
+        agent_info["proofing"] = {
+            "round_ids": [item.round_id for item in rounds],
+            "round_count": len(rounds),
+            "proposal_ids": proposal_ids,
+            "providers": providers,
+        }
+        first = rounds[0]
+        master_request = StyleMasterConfirmRequest(
+            photo_key=request.photo_key,
+            before_preview_id=first.before_preview_id,
+            after_preview_id=latest.after_preview_id,
+            parameter_policy=policy,
+            confirmed_by=request.confirmed_by,
+            agent_info=agent_info,
+            master_id=request.master_id,
+        )
+        return self.master_service.confirm(session_id, master_request)

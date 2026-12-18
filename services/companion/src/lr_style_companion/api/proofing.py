@@ -2,11 +2,13 @@ from fastapi import APIRouter, Depends, Request
 
 from ..domain.models import (
     ParameterPolicy,
+    ProofingMasterConfirmRequest,
     ProofingProposal,
     ProofingProposalRequest,
     ProofingRoundRecord,
     ProofingRoundRequest,
     SessionRecord,
+    StyleMasterRecord,
 )
 from .deps import require_token
 
@@ -73,3 +75,14 @@ def get_round(
     session_id: str, round_id: str, request: Request
 ) -> ProofingRoundRecord:
     return request.app.state.proofing_service.get_round(session_id, round_id)
+
+
+@router.post(
+    "/{session_id}/proofing/masters/confirm",
+    response_model=StyleMasterRecord,
+    status_code=201,
+)
+def confirm_master(
+    session_id: str, payload: ProofingMasterConfirmRequest, request: Request
+) -> StyleMasterRecord:
+    return request.app.state.proofing_service.confirm_master(session_id, payload)
