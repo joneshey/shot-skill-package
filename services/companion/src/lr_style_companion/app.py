@@ -1,14 +1,16 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from .adapters.agent.rules import RuleBasedAgentProvider
 from .adapters.imaging.histogram import PillowHistogramAnalyzer
 from .adapters.imaging.reference import PillowReferenceImageProcessor
 from .adapters.storage.filesystem import FilesystemSessionStore
-from .api import analysis, handoffs, health, plans, reviews, sessions
+from .api import analysis, handoffs, health, plans, proofing, reviews, sessions
 from .application.analysis import PreviewService
 from .application.handoff import HandoffService
 from .application.master import MasterService
 from .application.planning import PlanService
+from .application.proofing import ProofingService
 from .application.review import ReceiptService, ReviewService
 from .application.sessions import SessionService
 from .application.targets import TargetService
@@ -34,6 +36,11 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.session_service = SessionService(store)
     app.state.target_service = TargetService(store, PillowReferenceImageProcessor())
     app.state.master_service = MasterService(store)
+    app.state.proofing_service = ProofingService(
+        store,
+        RuleBasedAgentProvider(),
+        app.state.master_service,
+    )
     app.state.preview_service = PreviewService(store, PillowHistogramAnalyzer())
     app.state.plan_service = PlanService(store)
     app.state.receipt_service = ReceiptService(store)
@@ -46,6 +53,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(sessions.router)
+    app.include_router(proofing.router)
     app.include_router(analysis.router)
     app.include_router(plans.router)
     app.include_router(reviews.router)

@@ -5,6 +5,8 @@ from ..domain.models import (
     ApplyReceipt,
     HandoffManifest,
     HistogramRecord,
+    ProofingProposal,
+    ProofingRoundRecord,
     ReviewReport,
     SessionRecord,
     StyleMasterRecord,
@@ -24,6 +26,18 @@ class SessionRepository(Protocol):
     def save_reference_preview(
         self, session_id: str, target_id: str, image_bytes: bytes
     ) -> str: ...
+
+    def save_proposal(self, proposal: ProofingProposal) -> None: ...
+
+    def load_proposal(self, session_id: str, proposal_id: str) -> ProofingProposal: ...
+
+    def save_round(self, round_record: ProofingRoundRecord) -> None: ...
+
+    def load_round(self, session_id: str, round_id: str) -> ProofingRoundRecord: ...
+
+    def list_rounds(
+        self, session_id: str, photo_key: str | None = None
+    ) -> list[ProofingRoundRecord]: ...
 
     def save_master(self, master: StyleMasterRecord) -> None: ...
 

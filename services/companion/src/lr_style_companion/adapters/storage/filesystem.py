@@ -12,6 +12,8 @@ from ...domain.models import (
     ApplyReceipt,
     HandoffManifest,
     HistogramRecord,
+    ProofingProposal,
+    ProofingRoundRecord,
     ReviewReport,
     SessionRecord,
     StyleMasterRecord,
@@ -91,6 +93,60 @@ class FilesystemSessionStore:
         relative_path = f"references/{target_id}.jpg"
         self._write_bytes(directory / relative_path, image_bytes)
         return relative_path
+
+    def save_proposal(self, proposal: ProofingProposal) -> None:
+        _require_id(proposal.proposal_id, "proposal_id")
+        directory = self._existing_session_dir(proposal.session_id)
+        path = directory / "proposals" / f"{proposal.proposal_id}.json"
+        if path.exists():
+            raise InvalidStateError(
+                f"proposal {proposal.proposal_id} already exists and is immutable"
+            )
+        self._write_model(path, proposal)
+
+    def load_proposal(self, session_id: str, proposal_id: str) -> ProofingProposal:
+        _require_id(proposal_id, "proposal_id")
+        directory = self._existing_session_dir(session_id)
+        path = directory / "proposals" / f"{proposal_id}.json"
+        if not path.is_file():
+            raise NotFoundError(f"proposal {proposal_id} not found")
+        return ProofingProposal.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def save_round(self, round_record: ProofingRoundRecord) -> None:
+        _require_id(round_record.round_id, "round_id")
+        directory = self._existing_session_dir(round_record.session_id)
+        path = directory / "proofing" / f"{round_record.round_id}.json"
+        if path.exists():
+            raise InvalidStateError(
+                f"proofing round {round_record.round_id} already exists and is immutable"
+            )
+        self._write_model(path, round_record)
+
+    def load_round(self, session_id: str, round_id: str) -> ProofingRoundRecord:
+        _require_id(round_id, "round_id")
+        directory = self._existing_session_dir(session_id)
+        path = directory / "proofing" / f"{round_id}.json"
+        if not path.is_file():
+            raise NotFoundError(f"proofing round {round_id} not found")
+        return ProofingRoundRecord.model_validate_json(
+            path.read_text(encoding="utf-8")
+        )
+
+    def list_rounds(
+        self, session_id: str, photo_key: str | None = None
+    ) -> list[ProofingRoundRecord]:
+        directory = self._existing_session_dir(session_id)
+        rounds_dir = directory / "proofing"
+        if not rounds_dir.is_dir():
+            return []
+        rounds: list[ProofingRoundRecord] = []
+        for path in rounds_dir.glob("*.json"):
+            record = ProofingRoundRecord.model_validate_json(
+                path.read_text(encoding="utf-8")
+            )
+            if photo_key is None or record.photo_key == photo_key:
+                rounds.append(record)
+        return sorted(rounds, key=lambda item: (item.round_number, item.round_id))
 
     def save_master(self, master: StyleMasterRecord) -> None:
         _require_id(master.master_id, "master_id")
