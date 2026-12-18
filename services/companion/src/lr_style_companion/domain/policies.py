@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 from .enums import ActionSource, ParameterClass
-from .models import AdjustmentAction, FieldRule, ParameterPolicy
+from .models import ActionDiff, AdjustmentAction, AgentSuggestion, FieldRule, ParameterPolicy
 
 
 def compute_settings_fingerprint(fields: dict[str, Any]) -> str:
@@ -72,3 +72,44 @@ def validate_actions(
             errors.append(f"adaptive field '{action.field}' cannot use shared source")
         errors.extend(value_errors(rule, action.value))
     return errors
+
+
+def validate_proofing_suggestions(
+    suggestions: list[AgentSuggestion], policy: ParameterPolicy
+) -> list[str]:
+    errors: list[str] = []
+    seen: set[str] = set()
+    for suggestion in suggestions:
+        field = suggestion.field
+        if field in seen:
+            errors.append(f"duplicate suggestion for field {field}")
+            continue
+        seen.add(field)
+        rule = policy.rule_for(field)
+        if rule is None:
+            errors.append(f"field {field} is not declared in parameter policy")
+            continue
+        if rule.classification == ParameterClass.FORBIDDEN:
+            errors.append(f"field {field} is forbidden by parameter policy")
+            continue
+        errors.extend(value_errors(rule, suggestion.value))
+    return errors
+
+
+def readback_diffs(
+    suggestions: list[AgentSuggestion], after_fields: dict[str, Any]
+) -> list[ActionDiff]:
+    diffs: list[ActionDiff] = []
+    for suggestion in suggestions:
+        present = suggestion.field in after_fields
+        actual = after_fields.get(suggestion.field)
+        matched = present and values_match(suggestion.value, actual)
+        diffs.append(
+            ActionDiff(
+                field=suggestion.field,
+                requested_value=suggestion.value,
+                readback_value=actual,
+                matched=matched,
+            )
+        )
+    return diffs
