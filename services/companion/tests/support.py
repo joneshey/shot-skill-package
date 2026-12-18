@@ -118,3 +118,41 @@ def setup_confirmed_session(client, headers, *, extra_photos: int = 0) -> dict[s
         "after_histogram": after["histogram"],
         "others": others,
     }
+
+
+def plan_draft(ctx, items=None) -> dict[str, Any]:
+    if items is None:
+        items = [
+            {
+                "photo_key": key,
+                "baseline_fingerprint": info["fingerprint"],
+                "actions": [
+                    {"field": "Exposure2012", "value": 0.5, "source": "adaptive", "reason": "match master exposure"},
+                    {"field": "Contrast2012", "value": 12, "source": "shared", "reason": "master style"},
+                ],
+            }
+            for key, info in ctx["others"].items()
+        ]
+    return {
+        "master_id": ctx["master"]["master_id"],
+        "master_revision": ctx["master"]["revision"],
+        "excluded_fields": ["MaskGroupBasedCorrections"],
+        "items": items,
+    }
+
+
+def create_confirmed_plan(client, headers, ctx, items=None) -> dict[str, Any]:
+    draft = plan_draft(ctx, items)
+    response = client.post(
+        f"/v1/sessions/{ctx['session_id']}/plans/validate",
+        json=draft,
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    plan = response.json()
+    response = client.post(
+        f"/v1/sessions/{ctx['session_id']}/plans/{plan['plan_id']}/confirm",
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()

@@ -3,9 +3,10 @@ from fastapi.responses import JSONResponse
 
 from .adapters.imaging.histogram import PillowHistogramAnalyzer
 from .adapters.storage.filesystem import FilesystemSessionStore
-from .api import analysis, health, sessions
+from .api import analysis, health, plans, sessions
 from .application.analysis import PreviewService
 from .application.master import MasterService
+from .application.planning import PlanService
 from .application.sessions import SessionService
 from .config import Settings
 from .domain.enums import ErrorCode
@@ -29,6 +30,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.session_service = SessionService(store)
     app.state.master_service = MasterService(store)
     app.state.preview_service = PreviewService(store, PillowHistogramAnalyzer())
+    app.state.plan_service = PlanService(store)
 
     @app.exception_handler(ServiceError)
     async def handle_service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -37,4 +39,5 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(health.router)
     app.include_router(sessions.router)
     app.include_router(analysis.router)
+    app.include_router(plans.router)
     return app
