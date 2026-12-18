@@ -5,6 +5,8 @@
 > **当前状态：未在真实 Lightroom Classic 中加载或验证。**
 > 现有验证仅基于 Lupa 的 Lua 5.1 运行时与注入的假 LR 环境。`verified` 与 `m0b_passed` 始终为 `false`；M0b 的 G1–G6 仍需真机接入后人工门禁确认。
 
+> **Companion 侧 Plan 3 已提供 M1 单张打样离线 API（参考图目标、Agent 提案、多轮打样/回退与 Style Master 确认），但插件内的单张打样菜单/流程尚未接入；需等 M0b G1–G3 真机门禁通过后再实现真实 Lightroom 打样链路。**
+
 ## 目录结构
 
 - `LRStyleCompanion.lrplugin/Info.lua`：插件清单、SDK 版本声明、菜单入口。

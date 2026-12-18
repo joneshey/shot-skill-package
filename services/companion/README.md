@@ -1,6 +1,6 @@
-# LR Style Companion（Plan 1 离线核心）
+# LR Style Companion（离线核心）
 
-本地 FastAPI 服务，提供 LR 风格打样流程的离线契约核心：会话、不可变 Style Master、预览色阶、调整计划校验、执行回执、基础复核和 HandoffManifest。
+本地 FastAPI 服务，提供 LR 风格打样流程的离线契约核心：会话、不可变 Style Master、预览色阶、调整计划校验、执行回执、基础复核和 HandoffManifest，以及 M1 单张打样离线核心（目标参考图、Agent 提案、多轮打样/恢复、证据链 Style Master 确认）。
 
 ## 启动
 
@@ -46,6 +46,13 @@ uv run pytest -q
 - `POST /v1/sessions/{session_id}/previews`（multipart：`photo_key`、`settings_fingerprint`、`file`）
 - `GET /v1/sessions/{session_id}/histograms/{preview_id}`
 - `POST /v1/sessions/{session_id}/masters/confirm`
+- `PUT /v1/sessions/{session_id}/parameter-policy`
+- `POST /v1/sessions/{session_id}/proofing/proposals`
+- `GET /v1/sessions/{session_id}/proofing/proposals/{proposal_id}`
+- `POST /v1/sessions/{session_id}/proofing/rounds`
+- `GET /v1/sessions/{session_id}/proofing/rounds`（可选 `photo_key` 查询参数）
+- `GET /v1/sessions/{session_id}/proofing/rounds/{round_id}`
+- `POST /v1/sessions/{session_id}/proofing/masters/confirm`
 - `POST /v1/sessions/{session_id}/plans/validate`
 - `POST /v1/sessions/{session_id}/plans/{plan_id}/confirm`
 - `GET /v1/sessions/{session_id}/plans/{plan_id}`
@@ -60,4 +67,6 @@ uv run pytest -q
 
 - 不调用 LR SDK、不读写 LR Catalog、不修改原始照片。
 - 运行数据写入用户可写的 `sessions/<session_id>/`；仓库内 `var/` 仅用于开发且不提交。
-- LR 插件壳、Lua Core 模块、LrBridge 隔离层与 M0b 探针已离线实现并通过假 LR 环境测试；真实 LR 插件加载/SDK 适配、AgentProvider、VLM 和 M0b 真机验证尚未完成。
+- LR 插件壳、Lua Core 模块、LrBridge 隔离层与 M0b 探针已离线实现并通过假 LR 环境测试；Companion 已实现 M1 单张打样离线核心并通过假插件契约测试。真实 LR 插件打样流程、真实 SDK 适配、外部 AgentProvider、VLM 和 M0b/M1 真机验证尚未完成；M0b G1–G3 通过前不得声称 M1 真机闭环通过。
+- 参考图输入只读取源文件计算 SHA-256 并生成派生 JPEG 预览缓存（`sessions/<session_id>/references/<target_id>.jpg`），不复制原始参考图或照片，不修改原图。
+- `parameter_policy`、提案和轮次在首轮打样前/过程中受状态约束；确认 Style Master 需要连续轮次链和当前 develop 状态匹配。
