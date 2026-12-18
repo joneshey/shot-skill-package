@@ -156,3 +156,30 @@ def create_confirmed_plan(client, headers, ctx, items=None) -> dict[str, Any]:
     )
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def receipt_payload(
+    photo_key: str,
+    requested_actions: list[dict[str, Any]],
+    readback_actions: list[dict[str, Any]],
+    *,
+    status: str = "applied",
+    restore_point: bool = True,
+    error_code: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "photo_key": photo_key,
+        "restore_point": (
+            {"kind": "lr_snapshot", "ref": f"snap-{photo_key}", "before_values": {"Exposure2012": 0.2}}
+            if restore_point
+            else None
+        ),
+        "requested_actions": requested_actions,
+        "readback_actions": readback_actions,
+        "status": status,
+        "error_code": error_code,
+        "error_message": None,
+        "adapter_path": "applyDevelopSettings",
+        "started_at": "2026-12-18T10:10:00+00:00",
+        "finished_at": "2026-12-18T10:10:01+00:00",
+    }

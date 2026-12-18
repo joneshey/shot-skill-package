@@ -7,6 +7,7 @@ from .api import analysis, health, plans, sessions
 from .application.analysis import PreviewService
 from .application.master import MasterService
 from .application.planning import PlanService
+from .application.review import ReceiptService
 from .application.sessions import SessionService
 from .config import Settings
 from .domain.enums import ErrorCode
@@ -31,6 +32,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.master_service = MasterService(store)
     app.state.preview_service = PreviewService(store, PillowHistogramAnalyzer())
     app.state.plan_service = PlanService(store)
+    app.state.receipt_service = ReceiptService(store)
 
     @app.exception_handler(ServiceError)
     async def handle_service_error(request: Request, exc: ServiceError) -> JSONResponse:
