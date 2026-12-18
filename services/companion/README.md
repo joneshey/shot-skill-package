@@ -60,4 +60,4 @@ uv run pytest -q
 
 - 不调用 LR SDK、不读写 LR Catalog、不修改原始照片。
 - 运行数据写入用户可写的 `sessions/<session_id>/`；仓库内 `var/` 仅用于开发且不提交。
-- 尚未实现 LR 插件、真实 LR 适配、AgentProvider、VLM 和 M0b 真机验证。
+- LR 插件壳、Lua Core 模块、LrBridge 隔离层与 M0b 探针已离线实现并通过假 LR 环境测试；真实 LR 插件加载/SDK 适配、AgentProvider、VLM 和 M0b 真机验证尚未完成。
