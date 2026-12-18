@@ -1,0 +1,218 @@
+{
+  "$defs": {
+    "DevelopStateSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "lr_version": {
+          "minLength": 1,
+          "title": "Lr Version",
+          "type": "string"
+        },
+        "normalized_fields": {
+          "additionalProperties": true,
+          "title": "Normalized Fields",
+          "type": "object"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "raw_settings": {
+          "additionalProperties": true,
+          "title": "Raw Settings",
+          "type": "object"
+        },
+        "settings_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Settings Fingerprint",
+          "type": "string"
+        },
+        "unknown_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_version",
+        "captured_at",
+        "settings_fingerprint"
+      ],
+      "title": "DevelopStateSnapshot",
+      "type": "object"
+    },
+    "MasterRef": {
+      "additionalProperties": false,
+      "properties": {
+        "master_id": {
+          "minLength": 1,
+          "title": "Master Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "master_id",
+        "revision"
+      ],
+      "title": "MasterRef",
+      "type": "object"
+    },
+    "PhotoRef": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capture Time"
+        },
+        "copy_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Copy Name"
+        },
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "group_order": {
+          "minimum": 0,
+          "title": "Group Order",
+          "type": "integer"
+        },
+        "lr_uuid": {
+          "minLength": 1,
+          "title": "Lr Uuid",
+          "type": "string"
+        },
+        "original_path": {
+          "minLength": 1,
+          "title": "Original Path",
+          "type": "string"
+        },
+        "photo_key": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Photo Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_uuid",
+        "file_name",
+        "group_order",
+        "original_path"
+      ],
+      "title": "PhotoRef",
+      "type": "object"
+    },
+    "SessionState": {
+      "enum": [
+        "draft",
+        "sampling",
+        "master_confirmed",
+        "batch_planned",
+        "applying",
+        "review",
+        "exported"
+      ],
+      "title": "SessionState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "current_master_ref": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MasterRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "develop_states": {
+      "additionalProperties": {
+        "$ref": "#/$defs/DevelopStateSnapshot"
+      },
+      "title": "Develop States",
+      "type": "object"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "photos": {
+      "items": {
+        "$ref": "#/$defs/PhotoRef"
+      },
+      "title": "Photos",
+      "type": "array"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "state": {
+      "$ref": "#/$defs/SessionState",
+      "default": "draft"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session_id",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "SessionRecord",
+  "type": "object"
+}

@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "captured_at": {
+      "format": "date-time",
+      "title": "Captured At",
+      "type": "string"
+    },
+    "lr_version": {
+      "minLength": 1,
+      "title": "Lr Version",
+      "type": "string"
+    },
+    "normalized_fields": {
+      "additionalProperties": true,
+      "title": "Normalized Fields",
+      "type": "object"
+    },
+    "photo_key": {
+      "title": "Photo Key",
+      "type": "string"
+    },
+    "raw_settings": {
+      "additionalProperties": true,
+      "title": "Raw Settings",
+      "type": "object"
+    },
+    "settings_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Settings Fingerprint",
+      "type": "string"
+    },
+    "unknown_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unknown Fields",
+      "type": "array"
+    }
+  },
+  "required": [
+    "photo_key",
+    "lr_version",
+    "captured_at",
+    "settings_fingerprint"
+  ],
+  "title": "DevelopStateSnapshot",
+  "type": "object"
+}

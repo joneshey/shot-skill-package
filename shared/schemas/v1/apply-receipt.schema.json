@@ -1,0 +1,315 @@
+{
+  "$defs": {
+    "ActionDiff": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "matched": {
+          "title": "Matched",
+          "type": "boolean"
+        },
+        "readback_value": {
+          "title": "Readback Value"
+        },
+        "requested_value": {
+          "title": "Requested Value"
+        }
+      },
+      "required": [
+        "field",
+        "requested_value",
+        "readback_value",
+        "matched"
+      ],
+      "title": "ActionDiff",
+      "type": "object"
+    },
+    "ErrorCode": {
+      "enum": [
+        "no_selection",
+        "photo_unresolved",
+        "photo_offline",
+        "capability_missing",
+        "write_denied",
+        "apply_failed",
+        "readback_mismatch",
+        "preview_stale",
+        "snapshot_unavailable",
+        "service_unavailable",
+        "export_failed",
+        "validation_failed",
+        "not_found",
+        "invalid_state"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "PhotoRef": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capture Time"
+        },
+        "copy_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Copy Name"
+        },
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "group_order": {
+          "minimum": 0,
+          "title": "Group Order",
+          "type": "integer"
+        },
+        "lr_uuid": {
+          "minLength": 1,
+          "title": "Lr Uuid",
+          "type": "string"
+        },
+        "original_path": {
+          "minLength": 1,
+          "title": "Original Path",
+          "type": "string"
+        },
+        "photo_key": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Photo Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_uuid",
+        "file_name",
+        "group_order",
+        "original_path"
+      ],
+      "title": "PhotoRef",
+      "type": "object"
+    },
+    "ReadbackAction": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "title": "ReadbackAction",
+      "type": "object"
+    },
+    "ReceiptStatus": {
+      "enum": [
+        "pending",
+        "snapshot_saved",
+        "applied",
+        "verified",
+        "failed",
+        "skipped",
+        "restored"
+      ],
+      "title": "ReceiptStatus",
+      "type": "string"
+    },
+    "RequestedAction": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "title": "RequestedAction",
+      "type": "object"
+    },
+    "RestorePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "before_values": {
+          "additionalProperties": true,
+          "title": "Before Values",
+          "type": "object"
+        },
+        "kind": {
+          "enum": [
+            "lr_snapshot",
+            "parameter_snapshot"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "RestorePoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "adapter_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Adapter Path"
+    },
+    "diffs": {
+      "items": {
+        "$ref": "#/$defs/ActionDiff"
+      },
+      "title": "Diffs",
+      "type": "array"
+    },
+    "duration_ms": {
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "error_message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Message"
+    },
+    "finished_at": {
+      "format": "date-time",
+      "title": "Finished At",
+      "type": "string"
+    },
+    "photo_ref": {
+      "$ref": "#/$defs/PhotoRef"
+    },
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "readback_actions": {
+      "items": {
+        "$ref": "#/$defs/ReadbackAction"
+      },
+      "title": "Readback Actions",
+      "type": "array"
+    },
+    "receipt_id": {
+      "title": "Receipt Id",
+      "type": "string"
+    },
+    "requested_actions": {
+      "items": {
+        "$ref": "#/$defs/RequestedAction"
+      },
+      "title": "Requested Actions",
+      "type": "array"
+    },
+    "restore_point": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RestorePoint"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ReceiptStatus"
+    }
+  },
+  "required": [
+    "receipt_id",
+    "session_id",
+    "plan_id",
+    "photo_ref",
+    "requested_actions",
+    "readback_actions",
+    "diffs",
+    "status",
+    "started_at",
+    "finished_at",
+    "duration_ms"
+  ],
+  "title": "ApplyReceipt",
+  "type": "object"
+}

@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "ActionSource": {
+      "enum": [
+        "shared",
+        "adaptive",
+        "manual"
+      ],
+      "title": "ActionSource",
+      "type": "string"
+    },
+    "AdjustmentAction": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ActionSource"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "source",
+        "reason"
+      ],
+      "title": "AdjustmentAction",
+      "type": "object"
+    },
+    "MasterRef": {
+      "additionalProperties": false,
+      "properties": {
+        "master_id": {
+          "minLength": 1,
+          "title": "Master Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "master_id",
+        "revision"
+      ],
+      "title": "MasterRef",
+      "type": "object"
+    },
+    "PhotoRef": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capture Time"
+        },
+        "copy_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Copy Name"
+        },
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "group_order": {
+          "minimum": 0,
+          "title": "Group Order",
+          "type": "integer"
+        },
+        "lr_uuid": {
+          "minLength": 1,
+          "title": "Lr Uuid",
+          "type": "string"
+        },
+        "original_path": {
+          "minLength": 1,
+          "title": "Original Path",
+          "type": "string"
+        },
+        "photo_key": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Photo Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_uuid",
+        "file_name",
+        "group_order",
+        "original_path"
+      ],
+      "title": "PhotoRef",
+      "type": "object"
+    },
+    "PlanItem": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/AdjustmentAction"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "baseline_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Baseline Fingerprint",
+          "type": "string"
+        },
+        "photo_ref": {
+          "$ref": "#/$defs/PhotoRef"
+        }
+      },
+      "required": [
+        "photo_ref",
+        "baseline_fingerprint",
+        "actions"
+      ],
+      "title": "PlanItem",
+      "type": "object"
+    },
+    "PlanStatus": {
+      "enum": [
+        "proposed",
+        "validated",
+        "confirmed",
+        "applying",
+        "applied",
+        "partial_failed",
+        "cancelled",
+        "rejected"
+      ],
+      "title": "PlanStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "excluded_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Excluded Fields",
+      "type": "array"
+    },
+    "generator_version": {
+      "default": "manual-v1",
+      "title": "Generator Version",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/PlanItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "master_ref": {
+      "$ref": "#/$defs/MasterRef"
+    },
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/PlanStatus",
+      "default": "validated"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "plan_id",
+    "session_id",
+    "master_ref",
+    "items",
+    "created_at"
+  ],
+  "title": "AdjustmentPlan",
+  "type": "object"
+}

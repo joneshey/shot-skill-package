@@ -1,0 +1,382 @@
+{
+  "$defs": {
+    "DevelopStateSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "lr_version": {
+          "minLength": 1,
+          "title": "Lr Version",
+          "type": "string"
+        },
+        "normalized_fields": {
+          "additionalProperties": true,
+          "title": "Normalized Fields",
+          "type": "object"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "raw_settings": {
+          "additionalProperties": true,
+          "title": "Raw Settings",
+          "type": "object"
+        },
+        "settings_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Settings Fingerprint",
+          "type": "string"
+        },
+        "unknown_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_version",
+        "captured_at",
+        "settings_fingerprint"
+      ],
+      "title": "DevelopStateSnapshot",
+      "type": "object"
+    },
+    "ExportRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "export_settings": {
+          "additionalProperties": true,
+          "title": "Export Settings",
+          "type": "object"
+        },
+        "exported_at": {
+          "format": "date-time",
+          "title": "Exported At",
+          "type": "string"
+        },
+        "exported_path": {
+          "minLength": 1,
+          "title": "Exported Path",
+          "type": "string"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "photo_key",
+        "exported_path",
+        "exported_at"
+      ],
+      "title": "ExportRecord",
+      "type": "object"
+    },
+    "HandoffItem": {
+      "additionalProperties": false,
+      "properties": {
+        "after_histogram_preview_id": {
+          "title": "After Histogram Preview Id",
+          "type": "string"
+        },
+        "export": {
+          "$ref": "#/$defs/ExportRecord"
+        },
+        "final_develop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DevelopStateSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "photo_ref": {
+          "$ref": "#/$defs/PhotoRef"
+        },
+        "receipt_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Receipt Id"
+        },
+        "review_status": {
+          "$ref": "#/$defs/ReviewStatus"
+        }
+      },
+      "required": [
+        "export",
+        "photo_ref",
+        "after_histogram_preview_id",
+        "review_status"
+      ],
+      "title": "HandoffItem",
+      "type": "object"
+    },
+    "MasterRef": {
+      "additionalProperties": false,
+      "properties": {
+        "master_id": {
+          "minLength": 1,
+          "title": "Master Id",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "master_id",
+        "revision"
+      ],
+      "title": "MasterRef",
+      "type": "object"
+    },
+    "PhotoRef": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capture Time"
+        },
+        "copy_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Copy Name"
+        },
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "group_order": {
+          "minimum": 0,
+          "title": "Group Order",
+          "type": "integer"
+        },
+        "lr_uuid": {
+          "minLength": 1,
+          "title": "Lr Uuid",
+          "type": "string"
+        },
+        "original_path": {
+          "minLength": 1,
+          "title": "Original Path",
+          "type": "string"
+        },
+        "photo_key": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Photo Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_uuid",
+        "file_name",
+        "group_order",
+        "original_path"
+      ],
+      "title": "PhotoRef",
+      "type": "object"
+    },
+    "ReviewStatus": {
+      "enum": [
+        "pass",
+        "needs_review",
+        "fail"
+      ],
+      "title": "ReviewStatus",
+      "type": "string"
+    },
+    "StyleTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "reference_image_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Image Path"
+        },
+        "reference_image_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Image Sha256"
+        },
+        "source": {
+          "default": "user",
+          "enum": [
+            "user",
+            "lr"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "target_id": {
+          "title": "Target Id",
+          "type": "string"
+        },
+        "theme_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Theme Description"
+        }
+      },
+      "required": [
+        "target_id",
+        "created_at"
+      ],
+      "title": "StyleTarget",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "confirmed_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confirmed By"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "handoff_id": {
+      "title": "Handoff Id",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/HandoffItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "master_ref": {
+      "$ref": "#/$defs/MasterRef"
+    },
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "plugin_version": {
+      "title": "Plugin Version",
+      "type": "string"
+    },
+    "review_id": {
+      "title": "Review Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "service_version": {
+      "title": "Service Version",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/StyleTarget"
+    },
+    "user_confirmed": {
+      "title": "User Confirmed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "handoff_id",
+    "session_id",
+    "plan_id",
+    "review_id",
+    "created_at",
+    "target",
+    "master_ref",
+    "plugin_version",
+    "service_version",
+    "schema_version",
+    "user_confirmed",
+    "items"
+  ],
+  "title": "HandoffManifest",
+  "type": "object"
+}

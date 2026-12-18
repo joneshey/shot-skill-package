@@ -1,0 +1,71 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "byte_size": {
+      "exclusiveMinimum": 0,
+      "title": "Byte Size",
+      "type": "integer"
+    },
+    "color_space": {
+      "title": "Color Space",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "height": {
+      "exclusiveMinimum": 0,
+      "title": "Height",
+      "type": "integer"
+    },
+    "mime": {
+      "title": "Mime",
+      "type": "string"
+    },
+    "photo_key": {
+      "title": "Photo Key",
+      "type": "string"
+    },
+    "preview_id": {
+      "minLength": 1,
+      "title": "Preview Id",
+      "type": "string"
+    },
+    "relative_path": {
+      "title": "Relative Path",
+      "type": "string"
+    },
+    "settings_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Settings Fingerprint",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "width": {
+      "exclusiveMinimum": 0,
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "preview_id",
+    "photo_key",
+    "settings_fingerprint",
+    "width",
+    "height",
+    "mime",
+    "byte_size",
+    "color_space",
+    "sha256",
+    "relative_path",
+    "created_at"
+  ],
+  "title": "PreviewRef",
+  "type": "object"
+}

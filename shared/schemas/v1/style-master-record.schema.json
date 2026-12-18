@@ -1,0 +1,547 @@
+{
+  "$defs": {
+    "DevelopStateSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "lr_version": {
+          "minLength": 1,
+          "title": "Lr Version",
+          "type": "string"
+        },
+        "normalized_fields": {
+          "additionalProperties": true,
+          "title": "Normalized Fields",
+          "type": "object"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "raw_settings": {
+          "additionalProperties": true,
+          "title": "Raw Settings",
+          "type": "object"
+        },
+        "settings_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Settings Fingerprint",
+          "type": "string"
+        },
+        "unknown_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_version",
+        "captured_at",
+        "settings_fingerprint"
+      ],
+      "title": "DevelopStateSnapshot",
+      "type": "object"
+    },
+    "FieldRule": {
+      "additionalProperties": false,
+      "properties": {
+        "classification": {
+          "$ref": "#/$defs/ParameterClass"
+        },
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "maximum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Maximum"
+        },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minimum"
+        },
+        "value_type": {
+          "enum": [
+            "number",
+            "int",
+            "bool",
+            "string"
+          ],
+          "title": "Value Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "classification",
+        "value_type"
+      ],
+      "title": "FieldRule",
+      "type": "object"
+    },
+    "Histogram": {
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "additionalProperties": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Channels",
+          "type": "object"
+        },
+        "metrics": {
+          "$ref": "#/$defs/HistogramMetrics"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "preview_id": {
+          "title": "Preview Id",
+          "type": "string"
+        },
+        "settings_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Settings Fingerprint",
+          "type": "string"
+        },
+        "spec": {
+          "$ref": "#/$defs/HistogramSpec"
+        }
+      },
+      "required": [
+        "preview_id",
+        "photo_key",
+        "settings_fingerprint",
+        "spec",
+        "channels",
+        "metrics"
+      ],
+      "title": "Histogram",
+      "type": "object"
+    },
+    "HistogramMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "highlight_clip_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Highlight Clip Fraction",
+          "type": "number"
+        },
+        "luma_mean": {
+          "title": "Luma Mean",
+          "type": "number"
+        },
+        "luma_std": {
+          "title": "Luma Std",
+          "type": "number"
+        },
+        "shadow_clip_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Shadow Clip Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "luma_mean",
+        "luma_std",
+        "highlight_clip_fraction",
+        "shadow_clip_fraction"
+      ],
+      "title": "HistogramMetrics",
+      "type": "object"
+    },
+    "HistogramSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm_version": {
+          "default": "hist-v1",
+          "title": "Algorithm Version",
+          "type": "string"
+        },
+        "bins": {
+          "default": 64,
+          "maximum": 256,
+          "minimum": 8,
+          "title": "Bins",
+          "type": "integer"
+        },
+        "normalization": {
+          "const": "sum_to_one",
+          "default": "sum_to_one",
+          "title": "Normalization",
+          "type": "string"
+        },
+        "value_range": {
+          "default": [
+            0,
+            255
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Value Range",
+          "type": "array"
+        }
+      },
+      "title": "HistogramSpec",
+      "type": "object"
+    },
+    "MasterStatus": {
+      "enum": [
+        "draft",
+        "confirmed",
+        "superseded"
+      ],
+      "title": "MasterStatus",
+      "type": "string"
+    },
+    "ParameterClass": {
+      "enum": [
+        "shared",
+        "adaptive",
+        "forbidden"
+      ],
+      "title": "ParameterClass",
+      "type": "string"
+    },
+    "ParameterPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/FieldRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rules"
+      ],
+      "title": "ParameterPolicy",
+      "type": "object"
+    },
+    "PhotoRef": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capture Time"
+        },
+        "copy_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Copy Name"
+        },
+        "file_name": {
+          "minLength": 1,
+          "title": "File Name",
+          "type": "string"
+        },
+        "group_order": {
+          "minimum": 0,
+          "title": "Group Order",
+          "type": "integer"
+        },
+        "lr_uuid": {
+          "minLength": 1,
+          "title": "Lr Uuid",
+          "type": "string"
+        },
+        "original_path": {
+          "minLength": 1,
+          "title": "Original Path",
+          "type": "string"
+        },
+        "photo_key": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Photo Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "photo_key",
+        "lr_uuid",
+        "file_name",
+        "group_order",
+        "original_path"
+      ],
+      "title": "PhotoRef",
+      "type": "object"
+    },
+    "PreviewRef": {
+      "additionalProperties": false,
+      "properties": {
+        "byte_size": {
+          "exclusiveMinimum": 0,
+          "title": "Byte Size",
+          "type": "integer"
+        },
+        "color_space": {
+          "title": "Color Space",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "mime": {
+          "title": "Mime",
+          "type": "string"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "preview_id": {
+          "minLength": 1,
+          "title": "Preview Id",
+          "type": "string"
+        },
+        "relative_path": {
+          "title": "Relative Path",
+          "type": "string"
+        },
+        "settings_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Settings Fingerprint",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "preview_id",
+        "photo_key",
+        "settings_fingerprint",
+        "width",
+        "height",
+        "mime",
+        "byte_size",
+        "color_space",
+        "sha256",
+        "relative_path",
+        "created_at"
+      ],
+      "title": "PreviewRef",
+      "type": "object"
+    },
+    "StyleTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "constraints": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "reference_image_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Image Path"
+        },
+        "reference_image_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Image Sha256"
+        },
+        "source": {
+          "default": "user",
+          "enum": [
+            "user",
+            "lr"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "target_id": {
+          "title": "Target Id",
+          "type": "string"
+        },
+        "theme_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Theme Description"
+        }
+      },
+      "required": [
+        "target_id",
+        "created_at"
+      ],
+      "title": "StyleTarget",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "after_histogram": {
+      "$ref": "#/$defs/Histogram"
+    },
+    "after_preview": {
+      "$ref": "#/$defs/PreviewRef"
+    },
+    "agent_info": {
+      "additionalProperties": true,
+      "title": "Agent Info",
+      "type": "object"
+    },
+    "before_histogram": {
+      "$ref": "#/$defs/Histogram"
+    },
+    "before_preview": {
+      "$ref": "#/$defs/PreviewRef"
+    },
+    "confirmed_at": {
+      "format": "date-time",
+      "title": "Confirmed At",
+      "type": "string"
+    },
+    "confirmed_by": {
+      "minLength": 1,
+      "title": "Confirmed By",
+      "type": "string"
+    },
+    "confirmed_develop": {
+      "$ref": "#/$defs/DevelopStateSnapshot"
+    },
+    "master_id": {
+      "title": "Master Id",
+      "type": "string"
+    },
+    "parameter_policy": {
+      "$ref": "#/$defs/ParameterPolicy"
+    },
+    "photo_ref": {
+      "$ref": "#/$defs/PhotoRef"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/MasterStatus",
+      "default": "confirmed"
+    },
+    "target": {
+      "$ref": "#/$defs/StyleTarget"
+    }
+  },
+  "required": [
+    "master_id",
+    "revision",
+    "session_id",
+    "photo_ref",
+    "target",
+    "confirmed_develop",
+    "before_preview",
+    "after_preview",
+    "before_histogram",
+    "after_histogram",
+    "parameter_policy",
+    "confirmed_at",
+    "confirmed_by"
+  ],
+  "title": "StyleMasterRecord",
+  "type": "object"
+}

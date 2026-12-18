@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "PhotoReviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ReviewIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "photo_key": {
+          "title": "Photo Key",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ReviewStatus"
+        }
+      },
+      "required": [
+        "photo_key",
+        "status"
+      ],
+      "title": "PhotoReviewResult",
+      "type": "object"
+    },
+    "ReviewIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "photo_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Photo Key"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ReviewIssue",
+      "type": "object"
+    },
+    "ReviewStatus": {
+      "enum": [
+        "pass",
+        "needs_review",
+        "fail"
+      ],
+      "title": "ReviewStatus",
+      "type": "string"
+    },
+    "ReviewThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "clip_fraction_delta": {
+          "default": 0.08,
+          "exclusiveMinimum": 0,
+          "title": "Clip Fraction Delta",
+          "type": "number"
+        },
+        "luma_mean_delta": {
+          "default": 25.0,
+          "exclusiveMinimum": 0,
+          "title": "Luma Mean Delta",
+          "type": "number"
+        },
+        "luma_std_delta": {
+          "default": 20.0,
+          "exclusiveMinimum": 0,
+          "title": "Luma Std Delta",
+          "type": "number"
+        },
+        "outlier_luma_mean_delta": {
+          "default": 25.0,
+          "exclusiveMinimum": 0,
+          "title": "Outlier Luma Mean Delta",
+          "type": "number"
+        }
+      },
+      "title": "ReviewThresholds",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "photo_results": {
+      "items": {
+        "$ref": "#/$defs/PhotoReviewResult"
+      },
+      "title": "Photo Results",
+      "type": "array"
+    },
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "review_id": {
+      "title": "Review Id",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ReviewStatus"
+    },
+    "thresholds": {
+      "$ref": "#/$defs/ReviewThresholds"
+    }
+  },
+  "required": [
+    "review_id",
+    "session_id",
+    "plan_id",
+    "status",
+    "photo_results",
+    "thresholds",
+    "created_at"
+  ],
+  "title": "ReviewReport",
+  "type": "object"
+}

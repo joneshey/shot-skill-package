@@ -1,0 +1,122 @@
+{
+  "$defs": {
+    "HistogramMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "highlight_clip_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Highlight Clip Fraction",
+          "type": "number"
+        },
+        "luma_mean": {
+          "title": "Luma Mean",
+          "type": "number"
+        },
+        "luma_std": {
+          "title": "Luma Std",
+          "type": "number"
+        },
+        "shadow_clip_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Shadow Clip Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "luma_mean",
+        "luma_std",
+        "highlight_clip_fraction",
+        "shadow_clip_fraction"
+      ],
+      "title": "HistogramMetrics",
+      "type": "object"
+    },
+    "HistogramSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm_version": {
+          "default": "hist-v1",
+          "title": "Algorithm Version",
+          "type": "string"
+        },
+        "bins": {
+          "default": 64,
+          "maximum": 256,
+          "minimum": 8,
+          "title": "Bins",
+          "type": "integer"
+        },
+        "normalization": {
+          "const": "sum_to_one",
+          "default": "sum_to_one",
+          "title": "Normalization",
+          "type": "string"
+        },
+        "value_range": {
+          "default": [
+            0,
+            255
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Value Range",
+          "type": "array"
+        }
+      },
+      "title": "HistogramSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "channels": {
+      "additionalProperties": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "Channels",
+      "type": "object"
+    },
+    "metrics": {
+      "$ref": "#/$defs/HistogramMetrics"
+    },
+    "photo_key": {
+      "title": "Photo Key",
+      "type": "string"
+    },
+    "preview_id": {
+      "title": "Preview Id",
+      "type": "string"
+    },
+    "settings_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Settings Fingerprint",
+      "type": "string"
+    },
+    "spec": {
+      "$ref": "#/$defs/HistogramSpec"
+    }
+  },
+  "required": [
+    "preview_id",
+    "photo_key",
+    "settings_fingerprint",
+    "spec",
+    "channels",
+    "metrics"
+  ],
+  "title": "Histogram",
+  "type": "object"
+}
