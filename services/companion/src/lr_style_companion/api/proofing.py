@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, Request
 
-from ..domain.models import ParameterPolicy, SessionRecord
+from ..domain.models import (
+    ParameterPolicy,
+    ProofingProposal,
+    ProofingProposalRequest,
+    SessionRecord,
+)
 from .deps import require_token
 
 router = APIRouter(
@@ -15,3 +20,24 @@ def set_parameter_policy(
     session_id: str, payload: ParameterPolicy, request: Request
 ) -> SessionRecord:
     return request.app.state.proofing_service.set_parameter_policy(session_id, payload)
+
+
+@router.post(
+    "/{session_id}/proofing/proposals",
+    response_model=ProofingProposal,
+    status_code=201,
+)
+def create_proposal(
+    session_id: str, payload: ProofingProposalRequest, request: Request
+) -> ProofingProposal:
+    return request.app.state.proofing_service.propose(session_id, payload)
+
+
+@router.get(
+    "/{session_id}/proofing/proposals/{proposal_id}",
+    response_model=ProofingProposal,
+)
+def get_proposal(
+    session_id: str, proposal_id: str, request: Request
+) -> ProofingProposal:
+    return request.app.state.proofing_service.get_proposal(session_id, proposal_id)

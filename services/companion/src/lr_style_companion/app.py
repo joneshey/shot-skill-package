@@ -25,6 +25,8 @@ _ERROR_STATUS: dict[ErrorCode, int] = {
     ErrorCode.PREVIEW_STALE: 409,
     ErrorCode.PHOTO_UNRESOLVED: 404,
     ErrorCode.PHOTO_OFFLINE: 409,
+    ErrorCode.AGENT_UNAVAILABLE: 503,
+    ErrorCode.AGENT_INVALID_OUTPUT: 422,
 }
 
 
