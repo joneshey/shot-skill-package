@@ -1,3 +1,6 @@
+import json
+
+
 FAKE_PROBE_ENV = r"""
 local Bridge = require("Core.Bridge")
 local Capabilities = require("Core.Capabilities")
@@ -423,3 +426,44 @@ def test_format_summary_lists_gates_and_non_pass_details_without_claiming_pass(l
         assert(summary:lower():find("m0b passed", 1, true) == nil)
         """
     )
+
+
+def test_probe_format_json_and_save_report(lua, tmp_path):
+    lua.globals()._TEST_TEMP_DIR = tmp_path.as_posix()
+    lua.execute(
+        r"""
+        local Probe = require("Core.Probe")
+
+        local bad, bad_err = Probe.format_json("not a report")
+        assert(bad == nil and bad_err.code == "validation_failed")
+
+        local report = {
+          schema_version = "m0b-probe-v1",
+          mode = "read_write",
+          verified = false,
+          m0b_passed = false,
+          gates = { { id = "G1", status = "pass", checks = {} } },
+          capabilities = { fields = {} },
+        }
+        local encoded, encode_err = Probe.format_json(report)
+        assert(encode_err == nil and type(encoded) == "string")
+        assert(encoded:find('"mode":"read_write"', 1, true) ~= nil)
+        assert(encoded:find('"m0b_passed":false', 1, true) ~= nil)
+
+        local no_dir, no_dir_err = Probe.save_report(report, "")
+        assert(no_dir == nil and no_dir_err.code == "validation_failed")
+
+        local path, save_err = Probe.save_report(report, _TEST_TEMP_DIR)
+        assert(save_err == nil and type(path) == "string")
+        assert(path:find("lr-style-companion-m0b-read-write-", 1, true) ~= nil)
+
+        local missing, missing_err = Probe.save_report(report, _TEST_TEMP_DIR .. "/missing/sub")
+        assert(missing == nil and missing_err.code == "report_export_failed")
+        """
+    )
+    reports = list(tmp_path.glob("lr-style-companion-m0b-read-write-*.json"))
+    assert len(reports) == 1
+    payload = json.loads(reports[0].read_text(encoding="utf-8"))
+    assert payload["mode"] == "read_write"
+    assert payload["verified"] is False and payload["m0b_passed"] is False
+    assert payload["gates"][0]["id"] == "G1"

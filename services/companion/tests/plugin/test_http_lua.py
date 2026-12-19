@@ -95,6 +95,20 @@ def test_http_rejects_non_loopback_base_url(lua):
           transport = transport,
         })
         assert(bad_https == nil and https_err.code == "validation_failed")
+
+        local bad_port, port_err = Http.new({
+          base_url = "http://127.0.0.1:99999",
+          token = "x",
+          transport = transport,
+        })
+        assert(bad_port == nil and port_err.code == "validation_failed")
+
+        local bad_path, path_err = Http.new({
+          base_url = "http://127.0.0.1:8765/path",
+          token = "x",
+          transport = transport,
+        })
+        assert(bad_path == nil and path_err.code == "validation_failed")
         """
     )
 

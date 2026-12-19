@@ -43,6 +43,9 @@ local function snapshot_name(snapshot)
   if snapshot == nil then
     return nil
   end
+  if type(snapshot) == "string" then
+    return snapshot
+  end
   local ok, name = pcall(function()
     return snapshot.name
   end)
@@ -164,10 +167,13 @@ function Bridge:_require_catalog()
 end
 
 function Bridge:_with_write_access(label, fn)
-  local catalog = self:_catalog_optional()
+  local catalog, catalog_err = self:_require_catalog()
+  if not catalog then
+    return nil, catalog_err
+  end
   local gate = method_of(catalog, "withWriteAccessDo")
   if gate == nil then
-    return fn()
+    return err("capability_missing", "catalog:withWriteAccessDo is unavailable")
   end
   local box = { ran = false }
   local gate_ok, gate_result = pcall(function()
@@ -191,13 +197,35 @@ end
 function Bridge:capabilities()
   local lr_version = self.env.lr_version
   local platform = self.env.platform
+  local application = self.env.LrApplication
   local system_info = self.env.LrSystemInfo
+  if lr_version == nil and type(application) == "table" and type(application.versionString) == "function" then
+    local ok, value = pcall(function()
+      return application.versionString()
+    end)
+    if ok and value ~= nil then
+      lr_version = tostring(value)
+    end
+  end
   if lr_version == nil and type(system_info) == "table" and type(system_info.lrVersion) == "function" then
     local ok, value = pcall(function()
       return system_info.lrVersion()
     end)
     if ok and value ~= nil then
       lr_version = tostring(value)
+    end
+  end
+  if platform == nil and type(system_info) == "table" then
+    local probes = { "osPlatform", "platform" }
+    for _, name in ipairs(probes) do
+      if platform == nil and type(system_info[name]) == "function" then
+        local ok, value = pcall(function()
+          return system_info[name]()
+        end)
+        if ok and value ~= nil then
+          platform = tostring(value)
+        end
+      end
     end
   end
   return Capabilities.default_report({
@@ -243,13 +271,22 @@ function Bridge:photo_ref(photo, group_order)
   end
   local lr_uuid = raw_metadata(photo, "uuid")
   if type(lr_uuid) ~= "string" or lr_uuid == "" then
-    local fallback_ok, identifier = pcall(function()
-      return photo.localIdentifier
-    end)
-    if fallback_ok and type(identifier) == "string" and identifier ~= "" then
-      lr_uuid = identifier
-    else
-      lr_uuid = nil
+    lr_uuid = nil
+    for _, key in ipairs({ "localIdentifier", "uuid" }) do
+      if lr_uuid == nil then
+        local ok, value = pcall(function()
+          return photo[key]
+        end)
+        if ok and type(value) == "string" and value ~= "" then
+          lr_uuid = value
+        end
+      end
+    end
+  end
+  if lr_uuid == nil then
+    local raw_identifier = raw_metadata(photo, "localIdentifier")
+    if type(raw_identifier) == "string" and raw_identifier ~= "" then
+      lr_uuid = raw_identifier
     end
   end
   if lr_uuid == nil then

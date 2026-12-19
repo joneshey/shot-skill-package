@@ -2,9 +2,17 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from ..domain.enums import PlanStatus, SessionState
-from ..domain.errors import DomainValidationError, InvalidStateError, NotFoundError
-from ..domain.models import AdjustmentPlan, PlanDraft, PlanItem
+from ..domain.enums import PlanStatus, ReceiptStatus, SessionState
+from ..domain.errors import DomainValidationError, InvalidStateError
+from ..domain.models import (
+    ActionDiff,
+    AdjustmentPlan,
+    ApplyReceipt,
+    PlanCancelRequest,
+    PlanDraft,
+    PlanItem,
+    RequestedAction,
+)
 from ..domain.policies import validate_actions
 from ..domain.state_machines import ensure_session_transition
 from ..ports.repositories import SessionRepository
@@ -81,4 +89,64 @@ class PlanService:
             raise InvalidStateError("only validated plans can be confirmed")
         plan.status = PlanStatus.CONFIRMED
         self.store.save_plan(plan)
+        return plan
+
+    def cancel(
+        self,
+        session_id: str,
+        plan_id: str,
+        payload: PlanCancelRequest | None = None,
+    ) -> AdjustmentPlan:
+        session = self.store.get_session(session_id)
+        plan = self.store.load_plan(session_id, plan_id)
+        if plan.status not in (PlanStatus.CONFIRMED, PlanStatus.APPLYING):
+            raise InvalidStateError("only confirmed or applying plans can be cancelled")
+        if session.state not in (SessionState.BATCH_PLANNED, SessionState.APPLYING):
+            raise InvalidStateError("plan cancellation requires batch_planned or applying session")
+        now = self.clock()
+        reason = payload.reason if payload is not None else None
+        message = "plan cancelled before applying"
+        if reason:
+            message = f"{message}: {reason}"
+        recorded = {
+            receipt.photo_ref.photo_key
+            for receipt in self.store.list_receipts(session_id, plan_id)
+            if receipt.plan_id == plan_id
+        }
+        for item in plan.items:
+            if item.photo_ref.photo_key in recorded:
+                continue
+            receipt = ApplyReceipt(
+                receipt_id=uuid4().hex,
+                session_id=session_id,
+                plan_id=plan_id,
+                photo_ref=item.photo_ref,
+                restore_point=None,
+                requested_actions=[
+                    RequestedAction(field=action.field, value=action.value)
+                    for action in item.actions
+                ],
+                readback_actions=[],
+                diffs=[
+                    ActionDiff(
+                        field=action.field,
+                        requested_value=action.value,
+                        readback_value=None,
+                        matched=False,
+                    )
+                    for action in item.actions
+                ],
+                status=ReceiptStatus.SKIPPED,
+                error_message=message,
+                started_at=now,
+                finished_at=now,
+                duration_ms=0,
+            )
+            self.store.save_receipt(receipt)
+        plan.status = PlanStatus.CANCELLED
+        plan.cancelled_at = now
+        plan.cancel_reason = reason
+        self.store.save_plan(plan)
+        session.updated_at = now
+        self.store.save_session(session)
         return plan

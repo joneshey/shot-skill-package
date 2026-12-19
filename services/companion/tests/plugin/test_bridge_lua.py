@@ -545,3 +545,112 @@ def test_capabilities_report_defaults_to_unverified(lua):
         end
         """
     )
+
+
+def test_capabilities_collects_lr_version_and_platform_from_sdk_fallbacks(lua):
+    lua.execute(
+        r"""
+        local Bridge = require("Core.Bridge")
+        local env = {
+          LrApplication = {
+            activeCatalog = function() return {} end,
+            versionString = function() return "15.0" end,
+          },
+          LrSystemInfo = {
+            osPlatform = function() return "Windows" end,
+          },
+          plugin = { id = "com.lrstylecompanion.plugin" },
+        }
+        local bridge = Bridge.new(env)
+        local report = bridge:capabilities()
+        assert(report.metadata.lr_version == "15.0")
+        assert(report.metadata.platform == "Windows")
+        assert(report.verified == false and report.m0b_passed == false)
+        """
+    )
+
+
+def test_write_access_requires_catalog_gate_instead_of_running_unguarded(lua):
+    lua.execute(
+        r"""
+        local Bridge = require("Core.Bridge")
+        local applied = false
+        local photo = {
+          settings = { Exposure2012 = 0.1, Contrast2012 = 0, Saturation = 0 },
+        }
+        function photo:getDevelopSettings() return self.settings end
+        function photo:applyDevelopSettings(settings)
+          applied = true
+          for key, value in pairs(settings) do self.settings[key] = value end
+          return true
+        end
+        local env = {
+          LrApplication = {
+            activeCatalog = function()
+              return { getTargetPhoto = function() return nil end }
+            end,
+          },
+          plugin = { id = "com.lrstylecompanion.plugin" },
+        }
+        local bridge = Bridge.new(env)
+        local result, err = bridge:apply_actions(photo, {
+          { field = "Exposure2012", value = 0.5 },
+        }, { probe_candidate = true })
+        assert(result == nil and err and err.code == "capability_missing")
+        assert(applied == false)
+
+        local env_no_catalog = {
+          LrApplication = { activeCatalog = function() return nil end },
+          plugin = { id = "com.lrstylecompanion.plugin" },
+        }
+        local bridge_no_catalog = Bridge.new(env_no_catalog)
+        local result2, err2 = bridge_no_catalog:apply_actions(photo, {
+          { field = "Exposure2012", value = 0.5 },
+        }, { probe_candidate = true })
+        assert(result2 == nil and err2 and err2.code == "service_unavailable")
+        assert(applied == false)
+        """
+    )
+
+
+def test_photo_ref_and_snapshot_handle_sdk_identity_and_string_snapshot_fallbacks(lua):
+    lua.execute(
+        r"""
+        local Bridge = require("Core.Bridge")
+        local write_gate_calls = 0
+        local catalog = {}
+        function catalog:withWriteAccessDo(label, callback)
+          write_gate_calls = write_gate_calls + 1
+          callback()
+        end
+        local env = {
+          LrApplication = {
+            activeCatalog = function() return catalog end,
+          },
+          plugin = { id = "com.lrstylecompanion.plugin" },
+        }
+        local bridge = Bridge.new(env)
+
+        local photo = {
+          uuid = "prop-uuid-7",
+          metadata = { fileName = "IMG_7.CR3", path = "/photos/IMG_7.CR3" },
+          snapshots = { "snap-by-name" },
+          restored = {},
+        }
+        function photo:getRawMetadata(key) return self.metadata[key] end
+        function photo:getDevelopSnapshots() return self.snapshots end
+        function photo:applyDevelopSnapshot(snapshot, force)
+          table.insert(self.restored, { snapshot = snapshot, force = force })
+          return true
+        end
+
+        local ref, ref_err = bridge:photo_ref(photo, 0)
+        assert(ref_err == nil and ref.photo_key == "prop-uuid-7" and ref.lr_uuid == "prop-uuid-7")
+
+        local ok, restore_err = bridge:restore_snapshot(photo, "snap-by-name")
+        assert(ok == true and restore_err == nil)
+        assert(#photo.restored == 1 and photo.restored[1].snapshot == "snap-by-name")
+        assert(photo.restored[1].force == true)
+        assert(write_gate_calls == 1)
+        """
+    )

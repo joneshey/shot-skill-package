@@ -1,14 +1,8 @@
 local Json = require("Core.Json")
+local Config = require("Core.Config")
 
 local Http = {}
 Http.__index = Http
-
-local function is_loopback(base_url)
-  return base_url:match("^http://127%.0%.0%.1$") ~= nil
-    or base_url:match("^http://127%.0%.0%.1:%d+$") ~= nil
-    or base_url:match("^http://localhost$") ~= nil
-    or base_url:match("^http://localhost:%d+$") ~= nil
-end
 
 function Http.live_transport(LrHttp)
   return {
@@ -38,7 +32,7 @@ function Http.new(opts)
     return nil, { code = "validation_failed", message = "base_url must be a non-empty string" }
   end
   base_url = base_url:gsub("/+$", "")
-  if not opts.allow_non_loopback and not is_loopback(base_url) then
+  if not opts.allow_non_loopback and not Config.is_loopback_url(base_url) then
     return nil, {
       code = "validation_failed",
       message = "base_url must be a loopback http://127.0.0.1 or http://localhost URL",

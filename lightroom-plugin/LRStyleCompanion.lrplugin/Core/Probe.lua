@@ -1,4 +1,5 @@
 local Capabilities = require("Core.Capabilities")
+local Json = require("Core.Json")
 
 local Probe = {}
 
@@ -514,6 +515,60 @@ function Probe.run(bridge, opts)
   gates[#gates + 1] = make_gate("G6", GATE_NAMES.G6, g6_checks)
 
   return finalize_report(mode, started_at, gates, capabilities, observations)
+end
+
+function Probe.format_json(report)
+  if type(report) ~= "table" then
+    return nil, { code = "validation_failed", message = "report must be a table" }
+  end
+  local encoded, encode_err = Json.encode(report)
+  if encoded == nil then
+    return nil, encode_err or { code = "json_encode_failed", message = "report encoding failed" }
+  end
+  return encoded
+end
+
+function Probe.save_report(report, directory)
+  if type(directory) ~= "string" or directory == "" then
+    return nil, { code = "validation_failed", message = "report directory must be a non-empty string" }
+  end
+  local encoded, encode_err = Probe.format_json(report)
+  if encoded == nil then
+    return nil, encode_err
+  end
+  if type(io) ~= "table" or type(io.open) ~= "function" then
+    return nil, { code = "report_export_failed", message = "Lua file IO is unavailable" }
+  end
+  local stamp = os.date("!%Y%m%dT%H%M%SZ")
+  local mode = "read-only"
+  if type(report) == "table" and report.mode == "read_write" then
+    mode = "read-write"
+  end
+  local clean_directory = directory:gsub("[/\\]+$", "")
+  local file_name = "lr-style-companion-m0b-" .. mode .. "-" .. stamp .. ".json"
+  local path = clean_directory .. "/" .. file_name
+  local open_ok, handle, open_err = pcall(io.open, path, "w")
+  if not open_ok or handle == nil then
+    return nil, {
+      code = "report_export_failed",
+      message = "cannot open report file: " .. tostring(open_err or path),
+    }
+  end
+  local write_ok, write_err = pcall(function()
+    handle:write(encoded)
+    handle:write("\n")
+    handle:close()
+  end)
+  if not write_ok then
+    pcall(function()
+      handle:close()
+    end)
+    return nil, {
+      code = "report_export_failed",
+      message = "cannot write report file: " .. tostring(write_err),
+    }
+  end
+  return path
 end
 
 function Probe.format_summary(report)

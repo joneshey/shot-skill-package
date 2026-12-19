@@ -30,6 +30,27 @@ LrTasks.startAsyncTask(function()
       http = http,
     })
     local message = Probe.format_summary(report)
+    local documents_dir = nil
+    if type(LrPathUtils.getStandardFilePath) == "function" then
+      local path_ok, resolved = pcall(function()
+        return LrPathUtils.getStandardFilePath("documents")
+      end)
+      if path_ok and type(resolved) == "string" and resolved ~= "" then
+        documents_dir = resolved
+      end
+    end
+    if documents_dir ~= nil then
+      local report_path, report_err = Probe.save_report(report, documents_dir)
+      if report_path ~= nil then
+        message = message .. "\n\nReport saved: " .. report_path
+      else
+        message = message
+          .. "\n\nReport save failed: "
+          .. tostring(report_err and report_err.message or "unknown error")
+      end
+    else
+      message = message .. "\n\nReport not saved: documents path is unavailable"
+    end
     if http == nil and http_err ~= nil then
       message = message
         .. "\nHTTP configuration error: "

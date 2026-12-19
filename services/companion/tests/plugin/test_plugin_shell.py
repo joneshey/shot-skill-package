@@ -1,12 +1,16 @@
+import json
+
+
 def test_info_manifest_metadata(lua):
     lua.execute(
         """
         local info = dofile(_PLUGIN_ROOT .. "/Info.lua")
         assert(info.LrToolkitIdentifier == "com.lrstylecompanion.plugin")
         assert(info.LrPluginName == "LR Style Companion")
-        assert(type(info.LrLibraryMenuItems) == "table" and #info.LrLibraryMenuItems == 2)
-        assert(info.LrLibraryMenuItems[1].file == "ProbeMenu.lua")
-        assert(info.LrLibraryMenuItems[2].file == "HealthMenu.lua")
+        assert(type(info.LrLibraryMenuItems) == "table" and #info.LrLibraryMenuItems == 3)
+        assert(info.LrLibraryMenuItems[1].file == "SettingsMenu.lua")
+        assert(info.LrLibraryMenuItems[2].file == "ProbeMenu.lua")
+        assert(info.LrLibraryMenuItems[3].file == "HealthMenu.lua")
         """
     )
 
@@ -30,7 +34,8 @@ def test_config_defaults_and_overrides(lua):
     )
 
 
-def test_probe_menu_runs_probe_in_async_task_and_shows_summary(lua):
+def test_probe_menu_runs_probe_in_async_task_and_shows_summary(lua, tmp_path):
+    lua.globals()._TEST_TEMP_DIR = tmp_path.as_posix()
     lua.execute(
         r"""
         local dialogs, imported, http_calls = {}, {}, {}
@@ -77,7 +82,13 @@ def test_probe_menu_runs_probe_in_async_task_and_shows_summary(lua):
             sleep = function() end,
           },
           LrPrefs = { prefsForPlugin = function() return prefs end },
-          LrPathUtils = { child = function(parent, child) return parent .. "/" .. child end },
+          LrPathUtils = {
+            child = function(parent, child) return parent .. "/" .. child end,
+            getStandardFilePath = function(kind)
+              assert(kind == "documents")
+              return _TEST_TEMP_DIR
+            end,
+          },
           LrHttp = {
             get = function(url, headers, timeout)
               http_calls[#http_calls + 1] = { url = url, headers = headers, timeout = timeout }
@@ -102,6 +113,7 @@ def test_probe_menu_runs_probe_in_async_task_and_shows_summary(lua):
         assert(dialogs[1].message:find("G5", 1, true) ~= nil)
         assert(dialogs[1].message:find("unverified", 1, true) ~= nil)
         assert(dialogs[1].message:lower():find("m0b passed", 1, true) == nil)
+        assert(dialogs[1].message:find("Report saved:", 1, true) ~= nil)
         assert(write_called == false)
         assert(#http_calls == 1)
         assert(http_calls[1].url == "http://127.0.0.1:8765/v1/health")
@@ -109,6 +121,12 @@ def test_probe_menu_runs_probe_in_async_task_and_shows_summary(lua):
         assert(http_calls[1].timeout == 5)
         """
     )
+    reports = list(tmp_path.glob("lr-style-companion-m0b-read-only-*.json"))
+    assert len(reports) == 1
+    payload = json.loads(reports[0].read_text(encoding="utf-8"))
+    assert payload["mode"] == "read_only"
+    assert payload["verified"] is False and payload["m0b_passed"] is False
+    assert [gate["id"] for gate in payload["gates"]] == ["G1", "G2", "G3", "G4", "G5", "G6"]
 
 
 def test_health_menu_shows_service_ok(lua):

@@ -40,7 +40,12 @@ class ReceiptService:
     def record(self, session_id: str, plan_id: str, data: ReceiptInput) -> ApplyReceipt:
         session = self.store.get_session(session_id)
         plan = self.store.load_plan(session_id, plan_id)
-        if plan.status not in (
+        if session.state not in (SessionState.BATCH_PLANNED, SessionState.APPLYING):
+            raise InvalidStateError("receipts require batch_planned or applying session")
+        if plan.status == PlanStatus.CANCELLED:
+            if data.status != ReceiptStatus.RESTORED:
+                raise InvalidStateError("cancelled plan accepts only restore receipts")
+        elif plan.status not in (
             PlanStatus.CONFIRMED,
             PlanStatus.APPLYING,
             PlanStatus.APPLIED,
@@ -59,6 +64,25 @@ class ReceiptService:
         item = next((item for item in plan.items if item.photo_ref.photo_key == data.photo_key), None)
         if item is None:
             raise NotFoundError(f"photo {data.photo_key} is not part of plan {plan_id}")
+        if data.status == ReceiptStatus.RESTORED:
+            if data.restore_point is None:
+                raise DomainValidationError("restore receipt requires restore_point")
+            prior_restore = next(
+                (
+                    receipt
+                    for receipt in self.store.list_receipts(session_id, plan_id)
+                    if receipt.photo_ref.photo_key == data.photo_key
+                    and receipt.status in (ReceiptStatus.APPLIED, ReceiptStatus.VERIFIED, ReceiptStatus.FAILED)
+                    and receipt.restore_point is not None
+                    and receipt.restore_point.kind == data.restore_point.kind
+                    and receipt.restore_point.ref == data.restore_point.ref
+                ),
+                None,
+            )
+            if prior_restore is None:
+                raise DomainValidationError(
+                    "restore receipt must reference a prior receipt restore point for this photo"
+                )
 
         planned_by_field = {action.field: action for action in item.actions}
         requested_fields = {action.field for action in data.requested_actions}
@@ -125,23 +149,24 @@ class ReceiptService:
         self.store.save_receipt(receipt)
 
         receipts = latest_receipts(plan, self.store.list_receipts(session_id, plan_id))
-        final_statuses = {
-            ReceiptStatus.VERIFIED,
-            ReceiptStatus.FAILED,
-            ReceiptStatus.SKIPPED,
-            ReceiptStatus.RESTORED,
-        }
-        if all(
-            item.photo_ref.photo_key in receipts and receipts[item.photo_ref.photo_key].status in final_statuses
-            for item in plan.items
-        ):
-            if all(receipts[item.photo_ref.photo_key].status == ReceiptStatus.VERIFIED for item in plan.items):
-                plan.status = PlanStatus.APPLIED
+        if plan.status != PlanStatus.CANCELLED:
+            final_statuses = {
+                ReceiptStatus.VERIFIED,
+                ReceiptStatus.FAILED,
+                ReceiptStatus.SKIPPED,
+                ReceiptStatus.RESTORED,
+            }
+            if all(
+                item.photo_ref.photo_key in receipts and receipts[item.photo_ref.photo_key].status in final_statuses
+                for item in plan.items
+            ):
+                if all(receipts[item.photo_ref.photo_key].status == ReceiptStatus.VERIFIED for item in plan.items):
+                    plan.status = PlanStatus.APPLIED
+                else:
+                    plan.status = PlanStatus.PARTIAL_FAILED
             else:
-                plan.status = PlanStatus.PARTIAL_FAILED
-        else:
-            plan.status = PlanStatus.APPLYING
-        self.store.save_plan(plan)
+                plan.status = PlanStatus.APPLYING
+            self.store.save_plan(plan)
 
         ensure_session_transition(session.state, SessionState.APPLYING)
         session.state = SessionState.APPLYING

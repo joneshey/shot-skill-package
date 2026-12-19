@@ -206,6 +206,18 @@ class PlanDraft(ContractModel):
     excluded_fields: list[str] = Field(default_factory=list)
 
 
+class PlanCancelRequest(ContractModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def normalize_reason(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+
 class AdjustmentPlan(ContractModel):
     plan_id: str
     session_id: str
@@ -216,6 +228,8 @@ class AdjustmentPlan(ContractModel):
     warnings: list[str] = Field(default_factory=list)
     generator_version: str = "manual-v1"
     created_at: datetime
+    cancelled_at: datetime | None = None
+    cancel_reason: str | None = Field(default=None, max_length=500)
 
 
 class RestorePoint(ContractModel):
